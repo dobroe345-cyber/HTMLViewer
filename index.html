@@ -24,7 +24,7 @@
     <button id="newFile"><i class="ic ic-file-add"></i>Файл</button>
     <button id="newDir"><i class="ic ic-folder-add"></i>Папка</button>
     <button id="import"><i class="ic ic-import"></i>Из файлов</button>
-    <button id="github"><i class="ic ic-code"></i>C++ / Rust</button>
+    <button id="helpButton" aria-label="Помощь"><i class="ic ic-help"></i></button>
   </nav>
   <div class="path">
     <button id="back" aria-label="Назад"><i class="ic ic-back"></i></button>
@@ -41,6 +41,7 @@
     <div id="mBody"></div>
     <input id="mInput" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
     <div id="mButtons"></div>
+    <div id="mMore"></div>
   </div>
 </div>
 
@@ -52,7 +53,83 @@
     <button id="edPlay" aria-label="Играть"><i class="ic ic-play"></i></button>
     <button id="edSave" class="solid">Сохранить</button>
   </div>
-  <textarea id="edText" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" wrap="off"></textarea>
+  <textarea id="edText" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" wrap="off" placeholder="Вставьте сюда свой код: долгое нажатие → «Вставить»"></textarea>
+</div>
+
+<div id="help" class="screen" hidden>
+  <div class="bar">
+    <button id="helpClose" aria-label="Закрыть">✕</button>
+    <span>Как пользоваться</span>
+  </div>
+  <div id="helpBody">
+    <h2>Как начать</h2>
+    <ol>
+      <li>Нажмите <b>Файл</b>, напишите имя (например <b>index.html</b>) и <b>Добавить</b>.</li>
+      <li>Вставьте свой код: долгое нажатие → «Вставить». Или нажмите <b>Пример</b>.</li>
+      <li>Нажмите <b>▶</b>.</li>
+    </ol>
+    <p>Готовый файл или ZIP с телефона берётся кнопкой <b>Из файлов</b>.</p>
+
+    <h2>Кнопки</h2>
+    <ul>
+      <li>Нажмите на игру — она выбрана, <b>Играть</b> загорелась. Нажмите ещё раз — выбор отменён.</li>
+      <li>У папки: <b>Начать</b> выбирает, <b>✕ Отмена</b> отменяет. Нажатие на саму папку открывает её.</li>
+      <li><b>⋮</b> — переименовать, изменить код, переместить, копия, сохранить, удалить.</li>
+      <li>В игре проведите пальцем сверху вниз — появится панель: выход, заново, джойстик, повернуть.</li>
+      <li>Джойстик — клавиши WASD, <b>БЕГ</b> — Shift, <b>ПРЫЖОК</b> — пробел.</li>
+    </ul>
+
+    <h2>Почему «не запустится»</h2>
+    <p>Запускаются только игры: в коде должны быть движок или игровой цикл, ходьба или бег и управление.</p>
+
+    <h2>Какие файлы доступны</h2>
+    <p><b>Играть:</b></p>
+    <ul>
+      <li><b>.html .htm</b> — сразу на телефоне</li>
+      <li><b>.py</b> — Python с pygame, первый раз нужен интернет</li>
+      <li><b>.cpp .cc</b> — C++ с SDL2, нужен ключ GitHub</li>
+      <li><b>.rs</b> — Rust с macroquad, нужен ключ GitHub</li>
+      <li><b>.zip</b> — архив с игрой, приложение само распакует</li>
+      <li><b>папка</b> — с index.html, main.py, main.cpp или Cargo.toml; также веб-сборки Unity и Godot</li>
+    </ul>
+    <p><b>Открывать и менять код:</b> .js .mjs .ts .jsx .tsx .css .json .txt .md .xml .svg .csv .glsl .h .hpp .toml .lua .c .cs .java (сами по себе не запускаются)</p>
+    <p><b>Лежать рядом с игрой:</b> картинки, звуки, 3D-модели (.png .jpg .mp3 .ogg .wav .glb и любые другие)</p>
+
+    <h2 id="keySteps">Ключ для C++ и Rust</h2>
+    <p>Нужен только для C++ и Rust, делается один раз. HTML и Python работают без него. Всё бесплатно.</p>
+
+    <h3>Шаг 1. Аккаунт GitHub</h3>
+    <p>Зарегистрируйтесь и подтвердите почту: GitHub пришлёт письмо с кодом. Если аккаунт есть — просто войдите.</p>
+    <a class="go" target="_blank" href="https://github.com/signup">Открыть регистрацию</a>
+
+    <h3>Шаг 2. Ваша копия приложения</h3>
+    <p>Нажмите кнопку ниже, затем зелёную <b>Create fork</b>. Название не меняйте: <b>HTMLViewer</b>.</p>
+    <a class="go" target="_blank" href="https://github.com/dobroe345-cyber/HTMLViewer/fork">Сделать копию (Fork)</a>
+    <p class="note">Владелец приложения этот шаг и шаг 3 пропускает.</p>
+
+    <h3>Шаг 3. Включить сборку</h3>
+    <p>В своей копии откройте вкладку <b>Actions</b> (вверху, рядом с Code; если не видно — листайте вкладки вбок) и нажмите зелёную кнопку <b>I understand my workflows, go ahead and enable them</b>.</p>
+
+    <h3>Шаг 4. Создать ключ</h3>
+    <a class="go" target="_blank" href="https://github.com/settings/personal-access-tokens/new?name=HTML+Viewer&amp;description=HTML+Viewer&amp;expires_in=90&amp;contents=write">Открыть создание ключа</a>
+    <ol>
+      <li>GitHub может попросить пароль или код из письма.</li>
+      <li>Имя и срок (90 дней) уже заполнены.</li>
+      <li>В разделе <b>Repository access</b> выберите <b>Only select repositories</b>.</li>
+      <li>Нажмите <b>Select repositories</b> и отметьте <b>HTMLViewer</b> (ваш).</li>
+      <li>В разделе <b>Permissions</b> должно быть <b>Contents — Read and write</b>. Если нет: Add permissions → Contents → Access: Read and write.</li>
+      <li>Внизу нажмите <b>Generate token</b> и ещё раз <b>Generate token</b>.</li>
+      <li>Нажмите значок копирования (два квадратика). Ключ начинается с <b>github_pat_</b> и показывается только один раз.</li>
+    </ol>
+
+    <h3>Шаг 5. Вставить ключ сюда</h3>
+    <input id="keyInput" type="password" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…">
+    <button id="keySave" class="solid">Проверить и сохранить</button>
+    <p id="keyState"></p>
+    <button id="keyDelete" hidden>Удалить ключ</button>
+    <p class="note">Ваш код для C++ и Rust попадает в открытую копию на GitHub — его могут увидеть все. Ключ остаётся на телефоне, но запущенные игры могут его прочитать: запускайте только свой код или код людей, которым доверяете. Через 90 дней ключ закончится — повторите шаги 4 и 5.</p>
+    <button id="ghBuilds">Готовые игры с GitHub</button>
+  </div>
 </div>
 
 <div id="game" hidden>

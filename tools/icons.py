@@ -89,6 +89,13 @@ icon('joystick', lambda d: (
     box(d, [160, 640, 864, 900], r=100)))
 
 
+icon('help', lambda d: (
+    d.ellipse([60, 60, 964, 964], outline=W, width=90),
+    d.arc([352, 250, 672, 560], start=180, end=90, fill=W, width=100),
+    line(d, [(512, 510), (512, 620)], 100),
+    d.ellipse([444, 696, 580, 832], fill=W)))
+
+
 # значок приложения на экране «Домой»
 def app_icon(size):
     n = 1024

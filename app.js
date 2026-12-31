@@ -17,7 +17,6 @@
   /* «Серёга» → serega */
   const slug = s => [...String(s).toLowerCase()].map(c => TR[c] ?? c).join('')
     .replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'game';
-  const label = node => node.title || node.name;
 
   let cwd = 'root';
   let selected = null;           // id выбранной игры (файл .html или папка)
@@ -37,6 +36,8 @@
     inp.hidden = input === undefined;
     inp.value = input || '';
     inp.type = 'text';
+    inp.placeholder = '';
+    $('mMore').replaceChildren();
     $('mButtons').replaceChildren(...buttons.map(b => {
       const el = document.createElement('button');
       el.textContent = b.label;
@@ -101,7 +102,7 @@
 
     $('play').classList.toggle('ready', !!selected);
     $('play').setAttribute('aria-disabled', String(!selected));
-    $('selName').textContent = selected ? 'выбрано: ' + label(sel) : 'игра не выбрана';
+    $('selName').textContent = selected ? 'выбрано: ' + sel.name + '  ✕' : 'игра не выбрана';
     $('back').disabled = cwd === 'root';
 
     const crumbs = [{ id: 'root', name: 'Мои игры' }, ...chain];
@@ -119,13 +120,14 @@
       const icon = el('span', 'icon' + (kind === 'html' ? ' html' : ''));
       icon.append(el('i', 'ic ic-' + kind));
       const info = el('span', 'info');
-      info.append(el('b', '', label(node)), el('small', '', isDir ? 'папка' : (node.title ? node.name + ' · ' : '') + size(node.size)));
+      info.append(el('b', '', node.name), el('small', '', node.id !== selected ? (isDir ? 'папка' : size(node.size))
+        : isDir ? 'выбрано' : 'выбрано · нажмите ещё раз для отмены'));
       open.append(icon, info);
       open.onclick = () => guard(() => tap(node));
       row.append(open);
       if (isDir) {
-        const start = el('button', 'start', node.id === selected ? '✓ Выбрано' : 'Начать');
-        start.onclick = () => guard(() => select(node));
+        const start = el('button', 'start', node.id === selected ? '✕ Отмена' : 'Начать');
+        start.onclick = () => guard(() => node.id === selected ? unselect() : select(node));
         row.append(start);
       }
       const more = el('button', 'more');
@@ -135,15 +137,21 @@
       row.append(more);
       return row;
     });
-    if (!rows.length) rows.push(el('div', 'empty', 'Здесь пусто. Нажмите «+ Файл», «+ Папка» или «Из файлов» сверху.'));
+    if (!rows.length) rows.push(el('div', 'empty', 'Здесь пусто. Нажмите «Файл», «Папка» или «Из файлов» сверху.'));
     $('list').replaceChildren(...rows);
   }
 
   function go(id) { cwd = id; $('list').scrollTop = 0; render(); }
 
+  async function unselect() {
+    selected = null;
+    await render();
+  }
+  $('selName').onclick = () => guard(unselect);
+
   async function tap(node) {
     if (node.kind === 'dir') return go(node.id);
-    if (RUNNABLE.test(node.name)) return select(node);
+    if (RUNNABLE.test(node.name)) return node.id === selected ? unselect() : select(node);
     if (ZIPRE.test(node.name)) return handleZip(node);
     if (TEXT.test(node.name)) return openEditor(node);
     toast('Запускаются только HTML, Python, C++, Rust и папки с игрой');
@@ -342,10 +350,9 @@
     const isDir = node.kind === 'dir';
     const btn = (label, value, style) => ({ label, value, style });
     const action = await dialog({
-      title: label(node),
+      title: node.name,
       buttons: [
-        !isDir && btn('Название', 'title'),
-        btn(isDir ? 'Переименовать' : 'Имя файла', 'rename'),
+        btn('Переименовать', 'rename'),
         !isDir && (TEXT.test(node.name) || node.size === 0) && btn('Изменить код', 'edit'),
         !isDir && ZIPRE.test(node.name) && btn('Распаковать', 'unzip'),
         (isDir || RUNNABLE.test(node.name)) && btn('Проверить: игра ли это', 'check'),
@@ -358,12 +365,7 @@
       ].filter(Boolean)
     });
 
-    if (action === 'title') {
-      const title = await askName('Название', node.title || node.name.replace(/\.[^.]+$/, ''));
-      if (title === null) return;
-      node.title = title || undefined;
-      await FS.update(node);
-    } else if (action === 'rename') {
+    if (action === 'rename') {
       const name = await askName('Новое имя', node.name);
       if (!name || name === node.name) return;
       node.name = await FS.uniqueName(node.parent, FS.cleanName(name), node.id);
@@ -452,6 +454,7 @@
     $('edText').value = dec.decode(await FS.read(node.id));
     original = $('edText').value;
     $('edName').textContent = node.name;
+    clearLabel();
     $('editor').hidden = false;
     $('edText').scrollTop = 0;
   }
@@ -488,10 +491,20 @@
     await render();
   });
 
+  const template = () => {
+    const ext = (editing?.name.split('.').pop() || '').toLowerCase();
+    return DEMOS[{ html: 'html', htm: 'html', cpp: 'cpp', cc: 'cpp', rs: 'rs', py: 'py' }[ext]];
+  };
+  function clearLabel() {
+    const empty = !$('edText').value;
+    $('edClear').textContent = empty ? 'Пример' : 'Очистить';
+    $('edClear').style.visibility = empty && !template() ? 'hidden' : '';
+  }
+  $('edText').addEventListener('input', clearLabel);
   $('edClear').onclick = () => guard(async () => {
-    if ($('edText').value && !await confirmBox('Очистить код?', '<p>Потом долгое нажатие → «Вставить».</p>', 'Очистить', 'Отмена')) return;
-    $('edText').value = '';
-    $('edText').focus();
+    if (!$('edText').value) $('edText').value = template() || '';
+    else if (await confirmBox('Очистить код?', '<p>Потом долгое нажатие → «Вставить».</p>', 'Очистить', 'Отмена')) $('edText').value = '';
+    clearLabel();
   });
   $('edPlay').onclick = () => guard(async () => {
     const node = editing;
@@ -515,23 +528,40 @@
     await render();
   });
 
+  const FILE_TYPES = [
+    ['index.html', 'игра или страница'], ['main.py', 'игра на Python'], ['main.cpp', 'игра на C++'],
+    ['main.rs', 'игра на Rust'], ['game.js', 'код JavaScript'], ['style.css', 'оформление'],
+    ['player.h', 'заголовок C++'], ['data.json', 'данные'], ['notes.txt', 'заметки']
+  ];
+
   $('newFile').onclick = () => guard(async () => {
-    closeModal(null);
-    const ext = await dialog({ title: 'Новая игра', buttons: [
-      { label: 'HTML', value: 'html', style: 'solid' },
-      { label: 'C++', value: 'cpp' },
-      { label: 'Rust', value: 'rs' },
-      { label: 'Python', value: 'py' },
-      { label: 'Отмена', value: null }] });
-    if (!ext) return;
-    const typed = await askName('Название игры (например Серёга)', 'Серёга');
-    if (!typed) return;
-    // «Серёга» → serega.html; можно и сразу написать имя файла: serega.html
-    const full = /^(.+)\.(html?|cpp|cc|rs|py|js|css|json|txt|h)$/i.exec(typed);
-    const name = full ? typed : slug(typed) + '.' + ext;
-    const data = enc.encode(full && full[2].toLowerCase() !== ext ? '' : DEMOS[ext]).buffer;
-    const node = await FS.add({ parent: cwd, name, kind: 'file', data });
-    if (!full) { node.title = typed; await FS.update(node); }
+    const answer = dialog({ title: 'Новый файл', input: '', buttons: [{ label: 'Добавить', value: true, style: 'solid' }] });
+    const input = $('mInput');
+    input.placeholder = 'index.html';
+
+    const close = el('button', 'x', '✕');
+    close.setAttribute('aria-label', 'Закрыть');
+    close.onclick = () => closeModal(null);
+    const more = el('button', 'moreInfo', 'Больше инфы ▾');
+    const list = el('div', 'types');
+    list.hidden = true;
+    list.append(el('p', '', 'Напишите имя сами или выберите из списка:'));
+    for (const [name, about] of FILE_TYPES) {
+      const row = el('button');
+      row.append(el('b', '', name), el('small', '', about));
+      row.onclick = () => { input.value = name; };
+      list.append(row);
+    }
+    more.onclick = () => {
+      list.hidden = !list.hidden;
+      more.textContent = list.hidden ? 'Больше инфы ▾' : 'Скрыть ▴';
+    };
+    $('mMore').append(close, more, list);
+
+    let name = await answer;
+    if (!name) return;
+    if (!/\.[a-z0-9]{1,8}$/i.test(name)) name += '.html';
+    const node = await FS.add({ parent: cwd, name, kind: 'file', data: new ArrayBuffer(0) });
     await render();
     await openEditor(node);
   });
@@ -554,27 +584,36 @@
   });
 
   /* ───────── C++ / Rust: компиляция на GitHub ───────── */
-  async function tokenDialog() {
-    const current = GH.token();
-    const answer = dialog({
-      title: 'Ключ GitHub',
-      html: '<p>Нужен один раз, чтобы отправлять код на компиляцию.</p>' +
-        '<ul><li>Откройте <a style="color:#fff" target="_blank" href="https://github.com/settings/personal-access-tokens/new">создание ключа</a></li>' +
-        `<li>Repository access → <b>Only select repositories</b> → ${esc(GH.REPO.split('/')[1])}</li>` +
-        '<li>Permissions → <b>Contents: Read and write</b></li>' +
-        '<li>Generate token → скопируйте и вставьте сюда</li></ul>' +
-        '<p>Ключ остаётся на телефоне, но запущенные игры могут его прочитать. Играйте только в свой код.</p>' +
-        (current ? '<p><b>Ключ уже сохранён.</b></p>' : ''),
-      input: '',
-      buttons: [{ label: 'Сохранить', value: true, style: 'solid' },
-        current && { label: 'Удалить ключ', value: 'del', style: 'danger' },
-        { label: 'Отмена', value: null }].filter(Boolean)
-    });
-    $('mInput').type = 'password';
-    const value = await answer;
-    if (value === 'del') { GH.setToken(''); toast('Ключ удалён'); }
-    else if (value) { GH.setToken(value); toast('Ключ сохранён ✓'); }
+  function openHelp(toKey) {
+    $('keyState').textContent = GH.token() ? '✓ Ключ сохранён. Код отправляется в ' + GH.repo() : '';
+    $('keyDelete').hidden = !GH.token();
+    $('help').hidden = false;
+    $('helpBody').scrollTop = 0;
+    if (toKey) $('keySteps').scrollIntoView();
   }
+  $('helpButton').onclick = () => openHelp(false);
+  $('helpClose').onclick = () => { $('help').hidden = true; $('keyInput').value = ''; };
+
+  $('keySave').onclick = () => guard(async () => {
+    const value = $('keyInput').value.trim();
+    if (!value) { $('keyState').textContent = 'Сначала вставьте ключ в поле выше.'; return; }
+    $('keyState').textContent = 'Проверяю…';
+    $('keySave').disabled = true;
+    try {
+      const res = await GH.check(value);
+      $('keyState').textContent = res.text;
+      if (res.ok) { $('keyInput').value = ''; $('keyDelete').hidden = false; }
+    } catch (e) {
+      $('keyState').textContent = e.message;
+    } finally {
+      $('keySave').disabled = false;
+    }
+  });
+  $('keyDelete').onclick = () => {
+    GH.setToken('');
+    $('keyDelete').hidden = true;
+    $('keyState').textContent = 'Ключ удалён с телефона.';
+  };
 
   /* Что отправить в games/<имя>/ */
   async function buildFiles(node, info) {
@@ -614,15 +653,17 @@
   }
 
   async function compile(node, info, force = false) {
-    if (!GH.token()) await tokenDialog();
-    if (!GH.token()) return false;
+    if (!GH.token()) {
+      openHelp(true);      // пошаговая инструкция
+      return false;
+    }
     const files = await buildFiles(node, info);
     const name = slug(node.kind === 'file' ? node.name.replace(/\.[^.]+$/, '') : node.name);
     if (await GH.taken(name) && !await confirmBox('Заменить папку?',
       `<p>В репозитории уже есть games/${esc(name)}. Заменить её этим кодом?</p>`, 'Заменить', 'Отмена')) return false;
 
     let cancelled = false, open = true;
-    dialog({ title: 'Компиляция: ' + label(node), html: '<p>Начинаю…</p>', buttons: [{ label: 'Отмена', value: 'cancel' }] })
+    dialog({ title: 'Компиляция: ' + node.name, html: '<p>Начинаю…</p>', buttons: [{ label: 'Отмена', value: 'cancel' }] })
       .then(v => { if (open) cancelled = v === 'cancel' || v === null; });
     const status = text => { if (!cancelled) $('mBody').innerHTML = `<p>${esc(text)}</p>`; };
     let res;
@@ -655,20 +696,18 @@
     return true;
   }
 
-  $('github').onclick = () => guard(async () => {
+  $('ghBuilds').onclick = () => guard(async () => {
     toast('Смотрю сборки на GitHub…', 0);
     let list = [], offline = false;
     try { list = await GH.builds(); } catch { offline = true; }
     $('toast').hidden = true;
     const pick = await dialog({
-      title: 'C++ и Rust',
-      html: '<p>Создайте файл (кнопка «Файл»), вставьте код и нажмите «Играть» — GitHub скомпилирует его сам.</p>' +
-        (offline ? '<p>Нет связи с GitHub.</p>' : list.length ? '<p>Готовые игры из репозитория:</p>' : ''),
-      buttons: [...list.map(g => ({ label: (g.ok ? '⬇ ' : '✕ ошибка: ') + g.name, value: g })),
-        { label: 'Ключ GitHub', value: 'key', style: GH.token() ? '' : 'solid' }, { label: 'Закрыть', value: null }]
+      title: 'Готовые игры с GitHub',
+      html: offline ? '<p>Нет связи с GitHub.</p>' : list.length ? '' : '<p>Сборок пока нет.</p>',
+      buttons: [...list.map(g => ({ label: (g.ok ? '⬇ ' : '✕ ошибка: ') + g.name, value: g })), { label: 'Закрыть', value: null }]
     });
     if (!pick) return;
-    if (pick === 'key') return tokenDialog();
+    $('help').hidden = true;
     const data = await GH.artifact(pick.file);
     if (!pick.ok) return dialog({ title: 'Ошибка сборки: ' + pick.name, html: buildLog(new TextDecoder().decode(data)) });
     const node = await FS.add({ parent: cwd, name: pick.file, kind: 'file', data });
@@ -907,6 +946,7 @@
   window.hvBack = () => {
     if (!$('game').hidden) { $('gExit').onclick(); return true; }
     if (!$('modal').hidden) { closeModal(null); return true; }
+    if (!$('help').hidden) { $('helpClose').onclick(); return true; }
     if (!$('editor').hidden) { $('edClose').onclick(); return true; }
     if (cwd !== 'root') { $('back').onclick(); return true; }
     return false;
