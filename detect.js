@@ -41,6 +41,22 @@
       .replace(/(^|[\s;{}(),])\/\/[^\n]*/g, '$1');
   }
 
+  /* Как расположена игра: 'landscape', 'portrait' или 'any' (как держат телефон) */
+  function orientation(code, engine, controls, build) {
+    const said = /name=["'](?:screen-)?orientation["'][^>]*content=["'](landscape|portrait)/i.exec(code) ||
+      /["']orientation["']\s*:\s*["'](landscape|portrait)/i.exec(code) ||
+      /orientation\.lock\s*\(\s*["'](landscape|portrait)/i.exec(code);
+    if (said) return said[1].toLowerCase();
+    if (/поверните[^<"'`]{0,60}горизонт|rotate[^<"'`]{0,40}landscape/i.test(code)) return 'landscape';
+    const size = /<canvas[^>]*\swidth=["']?(\d{3,4})["']?[^>]*\sheight=["']?(\d{3,4})/i.exec(code) ||
+      /\.width\s*=\s*(\d{3,4})\s*[;,\n][\s\S]{0,80}?\.height\s*=\s*(\d{3,4})/.exec(code) ||
+      /\bwidth\s*:\s*(\d{3,4})\s*,\s*height\s*:\s*(\d{3,4})/.exec(code);
+    if (size && +size[1] > size[2] * 1.15) return 'landscape';
+    if (size && +size[2] > size[1] * 1.15) return 'portrait';
+    const is3d = engine.some(e => /Three|Babylon|PlayCanvas/.test(e));
+    return build || is3d || controls.includes('клавиатура') ? 'landscape' : 'any';
+  }
+
   /* sources: [{path, text}], paths: все имена файлов (для готовых сборок Unity/Godot) */
   function analyze(sources, paths = []) {
     const code = sources.filter(s => !LIBRARY.test(s.path)).map(s => strip(s.text)).join('\n');
@@ -54,12 +70,15 @@
     const has = re => paths.some(p => re.test(p));
     if (has(/\.pck$/i) && has(/\.wasm$/i)) build = 'Godot';
     else if (has(/\.loader\.js$/i) && has(/\.wasm(\.(gz|br|unityweb))?$/i)) build = 'Unity';
+    else if (has(/\.wasm$/i) && /\.wasm|WebAssembly|\bModule\b|<canvas/.test(code)) build = 'C++ / Rust (WebAssembly)';
 
     return {
       isGame: !!build || (engine.length > 0 && controls.length > 0 && movement.length > 0),
       build, engine, controls, movement,
-      keys: controls.includes('клавиатура'),
-      touch: controls.includes('касания')
+      // в скомпилированной сборке код не прочитать — джойстик включаем
+      keys: !!build || controls.includes('клавиатура'),
+      touch: controls.includes('касания'),
+      orient: orientation(code, engine, controls, build)
     };
   }
 

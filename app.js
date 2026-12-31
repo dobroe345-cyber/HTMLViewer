@@ -4,6 +4,7 @@
   const enc = new TextEncoder(), dec = new TextDecoder();
   const TEXT = /\.(html?|m?js|cjs|ts|jsx|tsx|css|json|txt|md|xml|svg|csv|glsl|vert|frag|py|lua|c|cpp|h|cs|java)$/i;
   const HTML = /\.html?$/i;
+  const ORIENT = { auto: 'Авто', landscape: 'Горизонтально', portrait: 'Вертикально' };
   const ZIPRE = /\.zip$/i;
 
   let cwd = 'root';
@@ -101,8 +102,9 @@
       const row = el('div', 'item' + (node.id === selected ? ' selected' : ''));
       const open = el('button', 'open');
       const isDir = node.kind === 'dir';
-      const ext = isDir ? '' : (node.name.includes('.') ? node.name.split('.').pop() : '').slice(0, 4).toUpperCase();
-      const icon = el('span', 'icon' + (isDir ? ' dir' : HTML.test(node.name) ? ' html' : ''), ext);
+      const kind = isDir ? 'folder' : HTML.test(node.name) ? 'html' : ZIPRE.test(node.name) ? 'zip' : 'file';
+      const icon = el('span', 'icon' + (kind === 'html' ? ' html' : ''));
+      icon.append(el('i', 'ic ic-' + kind));
       const info = el('span', 'info');
       info.append(el('b', '', node.name), el('small', '', isDir ? 'папка' : size(node.size)));
       open.append(icon, info);
@@ -113,7 +115,8 @@
         start.onclick = () => guard(() => select(node));
         row.append(start);
       }
-      const more = el('button', 'more', '⋯');
+      const more = el('button', 'more');
+      more.append(el('i', 'ic ic-more'));
       more.setAttribute('aria-label', 'Настройки: ' + node.name);
       more.onclick = () => guard(() => settings(node));
       row.append(more);
@@ -174,7 +177,8 @@
   async function inspect(node) {
     if (node.kind === 'file') {
       const sources = await linkedSources(node, dec.decode(await FS.read(node.id)));
-      return { entry: node, result: Detect.analyze(sources, sources.map(s => s.path)) };
+      const siblings = (await FS.children(node.parent)).filter(n => n.kind === 'file').map(n => n.name);
+      return { entry: node, result: Detect.analyze(sources, [...sources.map(s => s.path), ...siblings]) };
     }
     const files = (await FS.walk(node.id)).filter(f => f.node.kind === 'file');
     const paths = files.map(f => f.path);
@@ -287,6 +291,7 @@
         !isDir && (TEXT.test(node.name) || node.size === 0) && btn('Изменить код', 'edit'),
         !isDir && ZIPRE.test(node.name) && btn('Распаковать', 'unzip'),
         (isDir || HTML.test(node.name)) && btn('Проверить: игра ли это', 'check'),
+        (isDir || HTML.test(node.name)) && btn('Экран игры: ' + ORIENT[node.orient || 'auto'], 'orient'),
         btn('Переместить', 'move'),
         !isDir && btn('Сделать копию', 'copy'),
         btn(isDir ? 'Сохранить как ZIP' : 'Сохранить в «Файлы»', 'save'),
@@ -308,6 +313,12 @@
     } else if (action === 'check') {
       const { entry, result } = await inspect(node);
       return dialog({ title: entry && result.isGame ? 'Это игра ✓' : 'Это не игра', html: report(result, entry) });
+    } else if (action === 'orient') {
+      const to = await dialog({ title: 'Экран игры', buttons: Object.entries(ORIENT)
+        .map(([value, label]) => ({ label, value, style: value === (node.orient || 'auto') ? 'solid' : '' })) });
+      if (!to) return;
+      node.orient = to;
+      await FS.update(node);
     } else if (action === 'move') {
       return moveNode(node);
     } else if (action === 'copy') {
@@ -455,6 +466,49 @@
     if (added.length === 1 && HTML.test(added[0].name)) await select(added[0]);
   });
 
+  /* ───────── C++ / Rust: сборки, которые сделал GitHub ───────── */
+  const REPO = location.hostname.endsWith('.github.io') && location.pathname.split('/')[1]
+    ? location.hostname.split('.')[0] + '/' + location.pathname.split('/')[1]
+    : 'dobroe345-cyber/HTMLViewer';
+  const BUILDS = `https://raw.githubusercontent.com/${REPO}/builds/`;
+  const download = file => fetch(BUILDS + encodeURIComponent(file) + '?t=' + Date.now(), { cache: 'no-store' });
+
+  $('github').onclick = () => guard(async () => {
+    toast('Смотрю сборки на GitHub…', 0);
+    let list;
+    try {
+      const res = await download('list.json');
+      if (!res.ok && res.status !== 404) throw new Error(res.status);
+      list = res.ok ? await res.json() : [];
+    } catch {
+      $('toast').hidden = true;
+      return dialog({ title: 'Нет связи с GitHub', html: '<p>Проверьте интернет и попробуйте ещё раз.</p>' });
+    }
+    $('toast').hidden = true;
+    const pick = await dialog({
+      title: 'Игры на C++ и Rust',
+      html: '<p>Код лежит в репозитории в папке <b>games/имя/</b>. GitHub сам собирает его за несколько минут.</p>' +
+        (list.length ? '' : '<p>Готовых сборок пока нет.</p>'),
+      buttons: [...list.map(g => ({ label: (g.ok ? '⬇ ' : '✕ ошибка: ') + g.name, value: g })),
+        { label: 'Как добавить свою игру', value: 'help' }, { label: 'Закрыть', value: null }]
+    });
+    if (!pick) return;
+    if (pick === 'help') {
+      return dialog({ title: 'Своя игра на C++ или Rust', html:
+        '<ul><li>C++: файл <b>games/имя/main.cpp</b> (SDL2)</li>' +
+        '<li>Rust: <b>games/имя/Cargo.toml</b> и <b>src/main.rs</b> (macroquad)</li>' +
+        '<li>Картинки и звуки: <b>games/имя/assets/</b></li>' +
+        '<li>Сохраните (Commit) на GitHub, подождите и нажмите «C++ / Rust» здесь</li></ul>' +
+        `<p><a style="color:#fff" target="_blank" href="https://github.com/${REPO}/tree/main/games">Открыть папку games</a></p>` });
+    }
+    const res = await download(pick.file);
+    if (!res.ok) throw new Error('Не удалось скачать сборку');
+    if (!pick.ok) return dialog({ title: 'Ошибка сборки: ' + pick.name, html: `<pre>${esc((await res.text()).slice(-6000))}</pre>` });
+    const node = await FS.add({ parent: cwd, name: pick.file, kind: 'file', data: await res.arrayBuffer() });
+    await render();
+    await handleZip(node);
+  });
+
   /* ───────── запуск игры ───────── */
   let gameUrl = '', blobUrl = '';
 
@@ -468,20 +522,72 @@
     return navigator.serviceWorker.controller;
   }
 
+  let gameNode = null, gameOrient = 'any', turned = false, hudTimer, hintTimer;
+
+  /* Поворачиваем саму игру: iPhone не даёт сайтам крутить экран */
+  function layout() {
+    if ($('game').hidden) return;
+    const w = $('game').clientWidth, h = $('game').clientHeight;
+    const turn = (gameOrient === 'landscape' && h > w) || (gameOrient === 'portrait' && w > h);
+    if (turn !== turned) stopPad();
+    turned = turn;
+    const st = $('stage');
+    st.classList.toggle('turned', turn);
+    st.style.width = (turn ? h : w) + 'px';
+    st.style.height = (turn ? w : h) + 'px';
+    st.style.transform = turn ? `translateX(${w}px) rotate(90deg)` : 'none';
+  }
+  addEventListener('resize', layout);
+
+  function hud(open) {
+    clearTimeout(hudTimer);
+    $('hud').classList.toggle('open', open);
+    if (open) {
+      $('hint').classList.remove('show');
+      hudTimer = setTimeout(() => hud(false), 4000);
+    }
+  }
+
+  /* свайп сверху вниз внутри игры (координаты игры уже с учётом поворота) */
+  function watchSwipe(doc) {
+    let from = null;
+    const start = y => { from = y < 60 ? y : null; if (y > 90) hud(false); };
+    const move = y => { if (from !== null && y - from > 45) { from = null; hud(true); } };
+    const opt = { capture: true, passive: true };
+    doc.addEventListener('touchstart', e => start(e.touches[0].clientY), opt);
+    doc.addEventListener('touchmove', e => move(e.touches[0].clientY), opt);
+    doc.addEventListener('mousedown', e => start(e.clientY), opt);
+    doc.addEventListener('mousemove', e => e.buttons && move(e.clientY), opt);
+  }
+  $('grab').addEventListener('pointerdown', () => hud(true));
+
   function mountFrame() {
     stopPad();
     const f = document.createElement('iframe');
     f.allow = 'autoplay; fullscreen; gamepad; accelerometer; gyroscope';
     f.src = gameUrl;
-    f.onload = () => { try { f.contentWindow.focus(); } catch {} };
+    f.onload = () => { try { watchSwipe(f.contentDocument); f.contentWindow.focus(); } catch {} };
     $('frameBox').replaceChildren(f);
+  }
+
+  /* там, где это возможно (Android, iPad), прячем и строку с батареей */
+  function fullscreen() {
+    const root = document.documentElement;
+    try { (root.requestFullscreen || root.webkitRequestFullscreen)?.call(root, { navigationUI: 'hide' })?.catch(() => {}); } catch {}
+  }
+  function leaveFullscreen() {
+    try { screen.orientation?.unlock?.(); } catch {}
+    if (document.fullscreenElement || document.webkitFullscreenElement) {
+      try { (document.exitFullscreen || document.webkitExitFullscreen).call(document)?.catch?.(() => {}); } catch {}
+    }
   }
 
   $('play').onclick = () => guard(async () => {
     if (!selected) return toast('Выберите HTML-файл или нажмите «Начать» у папки');
+    fullscreen();
     const node = await FS.get(selected);
     const { entry, result } = await inspect(node);
-    if (!entry || !result.isGame) return select(node);
+    if (!entry || !result.isGame) { leaveFullscreen(); return select(node); }
 
     const chain = await FS.chain(entry.id);
     if (await controller()) {
@@ -492,18 +598,39 @@
     } else {
       throw new Error('Приложение ещё не готово. Закройте его, откройте снова и повторите.');
     }
+    gameNode = node;
+    gameOrient = !node.orient || node.orient === 'auto' ? result.orient : node.orient;
+    $('toast').hidden = true;
     $('game').hidden = false;
+    layout();
+    screen.orientation?.lock?.(gameOrient)?.catch?.(() => {});
     mountFrame();
     showPad(result.keys && !result.touch);
+    hud(false);
+    $('hint').classList.add('show');
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => $('hint').classList.remove('show'), 3000);
   });
 
   $('gExit').onclick = () => {
     stopPad();
+    hud(false);
     $('frameBox').replaceChildren();
     $('game').hidden = true;
+    leaveFullscreen();
     if (blobUrl) { URL.revokeObjectURL(blobUrl); blobUrl = ''; }
   };
-  $('gReload').onclick = mountFrame;
+  $('gReload').onclick = () => { hud(false); mountFrame(); };
+  $('gRotate').onclick = () => guard(async () => {
+    const w = $('game').clientWidth, h = $('game').clientHeight;
+    const shown = (w > h) !== turned ? 'landscape' : 'portrait';
+    gameOrient = shown === 'landscape' ? 'portrait' : 'landscape';
+    try { await screen.orientation?.lock?.(gameOrient); } catch {}
+    layout();
+    hud(true);
+    gameNode.orient = gameOrient;          // запоминаем для этой игры
+    await FS.update(gameNode);
+  });
 
   /* ───────── джойстик: превращает касания в клавиши WASD / Shift / Пробел ───────── */
   const KEYS = {
@@ -526,7 +653,7 @@
       });
       Object.defineProperty(ev, 'keyCode', { get: () => num });
       Object.defineProperty(ev, 'which', { get: () => num });
-      (win.document.activeElement || win.document.body || win.document).dispatchEvent(ev);
+      (win.document.querySelector('canvas') || win.document.activeElement || win.document.body).dispatchEvent(ev);
     } catch (e) { console.warn(e); }
   }
 
@@ -541,15 +668,16 @@
     $('kRun').classList.remove('on');
     $('kJump').classList.remove('on');
   }
-  $('gPad').onclick = () => showPad($('pad').hidden);
+  $('gPad').onclick = () => { showPad($('pad').hidden); hud(true); };
 
   const stick = $('stick');
   let stickId = null;
   function moveStick(e) {
     if (e.pointerId !== stickId) return;
     const r = stick.getBoundingClientRect();
-    let x = (e.clientX - r.left - r.width / 2) / (r.width / 2);
-    let y = (e.clientY - r.top - r.height / 2) / (r.height / 2);
+    const dx = (e.clientX - r.left - r.width / 2) / (r.width / 2);
+    const dy = (e.clientY - r.top - r.height / 2) / (r.height / 2);
+    let x = turned ? dy : dx, y = turned ? -dx : dy;
     const len = Math.hypot(x, y);
     if (len > 1) { x /= len; y /= len; }
     stick.firstElementChild.style.transform = `translate(${x * 40}px, ${y * 40}px)`;

@@ -18,15 +18,16 @@
 <header>
   <div class="row top">
     <div class="brand"><b>HTML</b>VIEWER<small id="selName">игра не выбрана</small></div>
-    <button id="play" class="play" aria-disabled="true">▶ Играть</button>
+    <span class="playWrap"><button id="play" class="play" aria-disabled="true"><i class="ic ic-play"></i><span>Играть</span></button></span>
   </div>
   <nav>
-    <button id="newFile">+ Файл</button>
-    <button id="newDir">+ Папка</button>
-    <button id="import">⇪ Из файлов</button>
+    <button id="newFile"><i class="ic ic-file-add"></i>Файл</button>
+    <button id="newDir"><i class="ic ic-folder-add"></i>Папка</button>
+    <button id="import"><i class="ic ic-import"></i>Из файлов</button>
+    <button id="github"><i class="ic ic-code"></i>C++ / Rust</button>
   </nav>
   <div class="path">
-    <button id="back" aria-label="Назад">‹</button>
+    <button id="back" aria-label="Назад"><i class="ic ic-back"></i></button>
     <div id="crumbs"></div>
   </div>
 </header>
@@ -52,18 +53,23 @@
   <textarea id="edText" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" wrap="off"></textarea>
 </div>
 
-<div id="game" class="screen" hidden>
-  <div id="frameBox"></div>
-  <div class="hud">
-    <button id="gExit">✕ Выход</button>
-    <button id="gReload" aria-label="Заново">↻</button>
-    <button id="gPad">Джойстик</button>
-  </div>
-  <div id="pad" hidden>
-    <div id="stick"><i></i></div>
-    <div class="keys">
-      <button id="kRun">БЕГ</button>
-      <button id="kJump">ПРЫЖОК</button>
+<div id="game" hidden>
+  <div id="stage">
+    <div id="frameBox"></div>
+    <div id="pad" hidden>
+      <div id="stick"><i></i></div>
+      <div class="keys">
+        <button id="kRun">БЕГ</button>
+        <button id="kJump">ПРЫЖОК</button>
+      </div>
+    </div>
+    <div id="grab"></div>
+    <div id="hint">Проведите сверху вниз — панель</div>
+    <div id="hud">
+      <button id="gExit"><i class="ic ic-exit"></i>Выход</button>
+      <button id="gReload"><i class="ic ic-restart"></i>Заново</button>
+      <button id="gPad"><i class="ic ic-joystick"></i>Джойстик</button>
+      <button id="gRotate"><i class="ic ic-rotate"></i>Повернуть</button>
     </div>
   </div>
 </div>

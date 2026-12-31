@@ -1,0 +1,32 @@
+name: Сборка C++ и Rust
+
+on:
+  push:
+    branches: [main]
+    paths: ['games/**', 'tools/**', '.github/workflows/build.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-games
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Собрать игры
+        run: bash tools/build.sh
+      - name: Опубликовать в ветку builds
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          git init -q -b builds
+          git add -A
+          git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "Сборки из ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}" builds

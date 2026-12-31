@@ -6,9 +6,11 @@
  */
 importScripts('db.js');
 
-const CACHE = 'hv-v1';
+const CACHE = 'hv-v2';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'db.js', 'zip.js', 'detect.js', 'demo.js',
-  'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+  'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png',
+  ...'play file-add folder-add import code folder html file zip more back exit restart rotate joystick'
+    .split(' ').map(n => `icons/${n}.png`)];
 const SCOPE = new URL(self.registration.scope).pathname;
 const RUN = SCOPE + '__run__/';
 
