@@ -2,11 +2,12 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const enc = new TextEncoder(), dec = new TextDecoder();
-  const TEXT = /\.(html?|m?js|cjs|ts|jsx|tsx|css|json|txt|md|xml|svg|csv|glsl|vert|frag|py|lua|c|cc|cpp|h|hpp|rs|toml|cs|java)$/i;
+  const TEXT = /\.(html?|m?js|cjs|ts|jsx|tsx|css|json|txt|md|xml|svg|csv|glsl|vert|frag|py|lua|c|cc|cpp|h|hpp|rs|toml|cs|java|url)$/i;
   const HTML = /\.html?$/i;
   const ORIENT = { auto: 'Авто', landscape: 'Горизонтально', portrait: 'Вертикально' };
   const ZIPRE = /\.zip$/i;
-  const RUNNABLE = /\.(html?|py|cpp|cc|rs)$/i;
+  const RUNNABLE = /\.(html?|py|cpp|cc|rs|url)$/i;
+  const LINK = /\.url$/i;                        // файл-ссылка: внутри один адрес
   const NATIVE = window.HVNative;                 // есть только внутри APK
   const BUILDS_DIR = '.builds';                   // скрытая папка для собранных C++/Rust игр
   const LANG = name => HTML.test(name) ? 'html' : /\.py$/i.test(name) ? 'py'
@@ -17,6 +18,36 @@
   /* «Серёга» → serega */
   const slug = s => [...String(s).toLowerCase()].map(c => TR[c] ?? c).join('')
     .replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'game';
+
+  /* Адрес из того, что вставили: «https://…», «google.com», ссылка на репозиторий GitHub */
+  function linkOf(text) {
+    let s = String(text).trim();
+    s = s.match(/^URL=(.+)$/mi)?.[1].trim() || s;                    // ярлык из Windows
+    s = s.match(/https?:\/\/[^\s<>"']+/i)?.[0]
+      || (/^[\p{L}\d-]+(\.[\p{L}\d-]+)*\.\p{L}{2,}([\/?#]\S*)?$/u.test(s) ? 'https://' + s : '');
+    try {
+      const url = new URL(s);
+      url.protocol = 'https:';
+      return url.hostname.includes('.') ? url.href : null;
+    } catch { return null; }
+  }
+
+  /* github.com/кто/что (или файл в нём) → адрес сайта этого репозитория, где игра запускается */
+  function pagesOf(link) {
+    const url = new URL(link);
+    const parts = url.pathname.split('/').filter(Boolean);
+    let user, repo, path;
+    if (url.hostname === 'github.com') {
+      const [u, r, kind, branch, ...rest] = parts;
+      if (!r || (kind && !(branch && (kind === 'blob' || kind === 'tree')))) return null;
+      [user, repo, path] = [u, r.replace(/\.git$/i, ''), rest];
+    } else if (url.hostname === 'raw.githubusercontent.com' && /\.html?$/i.test(url.pathname)) {
+      const [u, r, ...rest] = parts;
+      [user, repo, path] = [u, r, rest.slice(rest[0] === 'refs' ? 3 : 1)];
+    } else return null;
+    const host = user.toLowerCase() + '.github.io';
+    return `https://${host}/${repo.toLowerCase() === host ? '' : repo + '/'}${path.join('/')}`;
+  }
 
   let cwd = 'root';
   let selected = null;           // id выбранной игры (файл .html или папка)
@@ -120,7 +151,7 @@
       const icon = el('span', 'icon' + (kind === 'html' ? ' html' : ''));
       icon.append(el('i', 'ic ic-' + kind));
       const info = el('span', 'info');
-      info.append(el('b', '', node.name), el('small', '', node.id !== selected ? (isDir ? 'папка' : size(node.size))
+      info.append(el('b', '', node.name), el('small', '', node.id !== selected ? (isDir ? 'папка' : LINK.test(node.name) ? 'ссылка' : size(node.size))
         : isDir ? 'выбрано' : 'выбрано · нажмите ещё раз для отмены'));
       open.append(icon, info);
       open.onclick = () => guard(() => tap(node));
@@ -154,7 +185,7 @@
     if (RUNNABLE.test(node.name)) return node.id === selected ? unselect() : select(node);
     if (ZIPRE.test(node.name)) return handleZip(node);
     if (TEXT.test(node.name)) return openEditor(node);
-    toast('Запускаются только HTML, Python, C++, Rust и папки с игрой');
+    toast('Запускаются только HTML, Python, C++, Rust, ссылки и папки с игрой');
   }
 
   /* ───────── проверка на игру ───────── */
@@ -217,6 +248,10 @@
 
   /* → { result, entry, lang, files } — entry это файл, который будет запущен */
   async function inspect(node) {
+    if (node.kind === 'file' && LINK.test(node.name)) {   // чужой сайт проверить нельзя — открываем как есть
+      const url = linkOf(await readText(node));
+      return { entry: node, lang: 'url', url, files: [], result: { isGame: !!url, orient: 'any', keys: false, touch: true } };
+    }
     if (node.kind === 'file') {
       const lang = LANG(node.name) || 'html';
       if (lang === 'html') {
@@ -268,7 +303,7 @@
   }
 
   async function select(node) {
-    const { entry, result } = await inspect(node);
+    const { entry, result, lang } = await inspect(node);
     if (entry && result.isGame) {
       selected = node.id;
       await render();
@@ -276,7 +311,9 @@
     }
     selected = null;
     await render();
-    await dialog({ title: 'Это не игра — не запустится', html: report(result, entry) });
+    await dialog(lang === 'url'
+      ? { title: 'Нет ссылки', html: '<p>В файле должен быть адрес сайта, например https://google.com</p>' }
+      : { title: 'Это не игра — не запустится', html: report(result, entry) });
     return false;
   }
 
@@ -353,9 +390,9 @@
       title: node.name,
       buttons: [
         btn('Переименовать', 'rename'),
-        !isDir && (TEXT.test(node.name) || node.size === 0) && btn('Изменить код', 'edit'),
+        !isDir && (TEXT.test(node.name) || node.size === 0) && btn(LINK.test(node.name) ? 'Изменить ссылку' : 'Изменить код', 'edit'),
         !isDir && ZIPRE.test(node.name) && btn('Распаковать', 'unzip'),
-        (isDir || RUNNABLE.test(node.name)) && btn('Проверить: игра ли это', 'check'),
+        (isDir || (RUNNABLE.test(node.name) && !LINK.test(node.name))) && btn('Проверить: игра ли это', 'check'),
         (isDir || RUNNABLE.test(node.name)) && btn('Экран игры: ' + ORIENT[node.orient || 'auto'], 'orient'),
         btn('Переместить', 'move'),
         !isDir && btn('Сделать копию', 'copy'),
@@ -535,7 +572,8 @@
   ];
 
   $('newFile').onclick = () => guard(async () => {
-    const answer = dialog({ title: 'Новый файл', input: '', buttons: [{ label: 'Добавить', value: true, style: 'solid' }] });
+    const answer = dialog({ title: 'Новый файл', input: '', buttons: [
+      { label: 'Добавить', value: true, style: 'solid' }, { label: 'Создать ссылку', value: 'link' }] });
     const input = $('mInput');
     input.placeholder = 'index.html';
 
@@ -559,12 +597,53 @@
     $('mMore').append(close, more, list);
 
     let name = await answer;
+    if (name === 'link') return newLink(input.value.trim());
     if (!name) return;
     if (!/\.[a-z0-9]{1,8}$/i.test(name)) name += '.html';
     const node = await FS.add({ parent: cwd, name, kind: 'file', data: new ArrayBuffer(0) });
     await render();
     await openEditor(node);
   });
+
+  async function newLink(name) {
+    let link = '';
+    for (;;) {
+      const answer = dialog({ title: 'Ссылка на игру',
+        html: '<p>Вставьте адрес игры или любого сайта</p><input id="mLink" type="url" inputmode="url" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="https://…"><p>Название</p>',
+        input: name, buttons: [{ label: 'Добавить', value: true, style: 'solid' }, { label: 'Отмена', value: null }] });
+      const field = $('mLink');
+      field.value = link;
+      field.onkeydown = e => { if (e.key === 'Enter') $('mButtons').querySelector('.solid').click(); };
+      $('mInput').placeholder = 'Моя игра';
+      field.focus();
+      name = await answer;
+      if (name === null) return;
+      link = field.value.trim();
+      if (linkOf(link)) break;
+      await dialog({ title: 'Это не адрес', html: '<p>Скопируйте ссылку целиком, например https://google.com</p>' });
+    }
+
+    let url = linkOf(link), warning = '';
+    const pages = pagesOf(url);
+    if (pages) {
+      toast('Проверяю ссылку…', 0);
+      let missing = false;
+      try { missing = (await fetch(pages, { method: 'HEAD', signal: AbortSignal.timeout(6000) })).status === 404; } catch {}
+      $('toast').hidden = true;
+      if (missing) warning = '<p>У этого репозитория не нашлось сайта с игрой, поэтому откроется страница GitHub. Чтобы игра запускалась, в репозитории включите Settings → Pages.</p>';
+      else url = pages;
+    }
+
+    const parsed = new URL(url);
+    const auto = (parsed.hostname.endsWith('.github.io') && parsed.pathname.split('/').filter(Boolean)[0])
+      || parsed.hostname.replace(/^www\./, '').split('.')[0];
+    const file = (FS.cleanName(name || auto).replace(LINK, '') || 'ссылка') + '.url';
+    const node = await FS.add({ parent: cwd, name: file, kind: 'file', data: enc.encode(url).buffer });
+    await select(node);
+    const start = await dialog({ title: 'Ссылка добавлена ✓', html: `<p>${esc(url)}</p>${warning}`, buttons: [
+      { label: '▶ Играть', value: true, style: 'solid' }, { label: 'Позже', value: null }] });
+    if (start) await play();
+  }
 
   $('import').onclick = () => $('picker').click();
   $('picker').onchange = () => guard(async () => {
@@ -819,6 +898,17 @@
     const info = await inspect(node);
     const { entry, lang, result } = info;
     if (!entry || !result.isGame) { leaveFullscreen(); return select(node); }
+    if (lang === 'url') {
+      const orient = !node.orient || node.orient === 'auto' ? 'any' : node.orient;
+      // в APK сайт открывается на весь экран в отдельном окне — любой, даже Google
+      if (NATIVE) return NATIVE.open(info.url, orient);
+      // в браузере внутри приложения можно показать только сайты, разрешающие это (GitHub Pages)
+      if (!new URL(info.url).hostname.endsWith('.github.io')) {
+        leaveFullscreen();
+        location.assign(info.url);
+        return;
+      }
+    }
 
     const web = async id => new URL('__run__/' + (await FS.chain(id)).map(n => encodeURIComponent(n.name)).join('/'), location.href).href;
     if (lang === 'cpp' || lang === 'rs') {
@@ -833,6 +923,8 @@
       if (!await controller()) throw new Error('Приложение ещё не готово. Откройте его снова.');
       const index = (await FS.children(dir)).find(n => n.name === 'index.html');
       gameUrl = await web(index.id);
+    } else if (lang === 'url') {
+      gameUrl = info.url;
     } else if (lang === 'py') {
       gameUrl = new URL('py.html?id=' + encodeURIComponent(entry.id), location.href).href;
     } else if (await controller()) {
@@ -852,6 +944,7 @@
     layout();
     mountFrame();
     showPad(result.keys && !result.touch);
+    $('gPad').hidden = lang === 'url';     // на чужой сайт джойстик нажимать не может
     hud(false);
     $('hint').classList.add('show');
     clearTimeout(hintTimer);
