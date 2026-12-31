@@ -169,6 +169,13 @@
       return row;
     });
     if (!rows.length) rows.push(el('div', 'empty', 'Здесь пусто. Нажмите «Файл», «Папка» или «Из файлов» сверху.'));
+    if (cwd === 'root' && !ownFiles(items)) {          // свежая установка — предлагаем вернуть игры
+      const box = el('div', 'restore');
+      const button = el('button', '', 'Восстановить из копии');
+      button.onclick = () => $('restorePicker').click();
+      box.append(el('p', '', NATIVE ? 'Удаляли приложение? Копия лежит в «Загрузки» → «HTML Viewer».' : 'Есть сохранённая копия игр?'), button);
+      rows.push(box);
+    }
     $('list').replaceChildren(...rows);
   }
 
@@ -339,6 +346,13 @@
     toast('Проверяю архив…', 0);
     const entries = ZIP.read(await FS.read(node.id));
     if (!entries.length) { toast('Архив пустой'); return; }
+    if (entries.some(e => e.path === Backup.META)) {
+      $('toast').hidden = true;
+      if (!await confirmBox('Это копия игр', '<p>Вернуть всё из неё?</p>', 'Восстановить', 'Отмена')) return;
+      const buf = await FS.read(node.id);
+      await FS.remove(node.id);
+      return restore(buf);
+    }
 
     // общая верхняя папка внутри архива не нужна
     const first = entries[0].path.split('/')[0] + '/';
@@ -467,8 +481,14 @@
     } else {
       blob = new Blob([await FS.read(node.id)], { type: 'application/octet-stream' });
     }
+    await saveBlob(blob, name);
+  }
+
+  const dataUrl = blob => new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(blob); });
+
+  async function saveBlob(blob, name) {
     if (NATIVE) {
-      const url = await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(blob); });
+      const url = await dataUrl(blob);
       return NATIVE.save(name, url.slice(url.indexOf(',') + 1));
     }
     const file = new File([blob], name, { type: blob.type });
@@ -482,6 +502,81 @@
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   }
+
+  /* ───────── копия всех игр: переживает удаление приложения ───────── */
+  const DEMO_NAME = 'Демо игра.html';
+  const untouchedDemo = n => n.kind === 'file' && n.name === DEMO_NAME && n.size === enc.encode(DEMO_GAME).byteLength;
+  const ownFiles = list => list.some(n => !n.hidden && !untouchedDemo(n));
+
+  let backupTimer = 0, backupQueue = Promise.resolve(), restoring = false;
+
+  /* В APK копия сама пишется в «Загрузки». Возвращает, где она лежит. */
+  function writeBackup() {
+    const run = backupQueue.then(async () => {
+      if (!NATIVE?.backupEnd || restoring || !ownFiles(await FS.children('root'))) return '';
+      const blob = await Backup.pack();
+      if (!NATIVE.backupStart()) return '';
+      for (let at = 0; at < blob.size; at += 786432) {          // частями, чтобы хватило памяти
+        const url = await dataUrl(blob.slice(at, at + 786432));
+        NATIVE.backupChunk(url.slice(url.indexOf(',') + 1));
+      }
+      const where = NATIVE.backupEnd();
+      if (where) try { localStorage.setItem('hv_backup', where); } catch {}
+      return where;
+    });
+    backupQueue = run.catch(e => console.warn(e));
+    return run;
+  }
+  function planBackup(ms = 2000) {
+    if (!NATIVE?.backupEnd) return;
+    clearTimeout(backupTimer);
+    backupTimer = setTimeout(() => { backupTimer = 0; writeBackup().catch(console.warn); }, ms);
+  }
+  FS.onChange = () => planBackup();
+  window.hvBackup = () => planBackup(0);
+  document.addEventListener('visibilitychange', () => { if (document.hidden && backupTimer) planBackup(0); });
+
+  async function restore(buf) {
+    restoring = true;
+    try {
+      const before = await FS.children('root');
+      const paths = await Backup.unpack(buf, (i, n) => toast(`Восстанавливаю ${i} из ${n}…`, 0));
+      // на свежей установке лежит только демо; если в копии его нет, значит его удаляли
+      const demo = before.find(untouchedDemo);
+      if (demo && !ownFiles(before) && !paths.includes(DEMO_NAME)) await FS.remove(demo.id);
+    } finally {
+      restoring = false;
+      $('toast').hidden = true;
+      selected = null;
+      cwd = 'root';
+      await render();
+    }
+    planBackup();
+    toast('Всё восстановлено ✓');
+  }
+
+  $('restorePicker').onchange = () => guard(async () => {
+    const file = $('restorePicker').files[0];
+    $('restorePicker').value = '';
+    if (!file) return;
+    $('help').hidden = true;
+    await restore(await file.arrayBuffer());
+  });
+  $('restore').onclick = () => $('restorePicker').click();
+  $('backupNow').onclick = () => guard(async () => {
+    if (!ownFiles(await FS.children('root'))) return toast('Пока нечего сохранять: добавьте свою игру');
+    toast('Делаю копию…', 0);
+    if (NATIVE) {
+      const where = await writeBackup();
+      $('toast').hidden = true;
+      return dialog({ title: where ? 'Копия сохранена ✓' : 'Не получилось', html: where
+        ? `<p>${esc(where)}</p>`
+        : '<p>Разрешите приложению доступ к файлам, если телефон спросит, и проверьте, что есть свободное место.</p>' });
+    }
+    const blob = await Backup.pack();
+    $('toast').hidden = true;
+    await saveBlob(blob, `HTMLViewer копия ${new Date().toLocaleDateString('ru')}.zip`);
+  });
 
   /* ───────── редактор ───────── */
   let editing = null, original = '';
@@ -666,6 +761,12 @@
   function openHelp(toKey) {
     $('keyState').textContent = GH.token() ? '✓ Ключ сохранён. Код отправляется в ' + GH.repo() : '';
     $('keyDelete').hidden = !GH.token();
+    let where = '';
+    try { where = localStorage.getItem('hv_backup') || ''; } catch {}
+    $('backupInfo').textContent = NATIVE
+      ? 'Копия всех игр делается сама после каждого изменения и остаётся в телефоне, даже если удалить приложение. '
+        + 'Поставили заново — нажмите «Восстановить из копии» и выберите файл. ' + (where ? 'Сейчас она тут: ' + where : '')
+      : 'В браузере копия сама не делается. Нажмите «Сохранить копию» и оставьте файл в телефоне, а вернуть всё можно кнопкой «Восстановить из копии».';
     $('help').hidden = false;
     $('helpBody').scrollTop = 0;
     if (toKey) $('keySteps').scrollIntoView();
@@ -1073,7 +1174,9 @@
       await FS.add({ parent: 'root', name: 'Демо игра.html', kind: 'file', data: enc.encode(DEMO_GAME).buffer });
     }
     try { localStorage.setItem('hv_seeded', '1'); } catch {}
+    if (!seeded) NATIVE?.backupForget?.();      // память пустая — старую копию не перезаписываем
     await render();
     resumeHelp();
+    planBackup();
   });
 })();

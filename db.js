@@ -57,6 +57,8 @@
   const cleanName = name =>
     String(name).replace(/[\/\\\x00-\x1f]/g, '_').trim().replace(/^\.+$/, '_') || 'без имени';
 
+  const changed = () => g.FS.onChange?.();   // чтобы приложение обновило копию
+
   async function add({ parent, name, kind, data }) {
     const node = {
       id: newId(), parent, kind,
@@ -68,6 +70,7 @@
     t.objectStore('nodes').put(node);
     if (kind === 'file') t.objectStore('blobs').put(data || new ArrayBuffer(0), node.id);
     await done(t);
+    changed();
     return node;
   }
 
@@ -75,6 +78,7 @@
     const t = (await open()).transaction('nodes', 'readwrite');
     t.objectStore('nodes').put(node);
     await done(t);
+    changed();
   }
 
   async function write(id, data) {
@@ -85,6 +89,7 @@
     t.objectStore('nodes').put(node);
     t.objectStore('blobs').put(data, id);
     await done(t);
+    changed();
   }
 
   /* Все вложенные файлы и папки с путями относительно id */
@@ -108,6 +113,7 @@
       t.objectStore('blobs').delete(n.id);
     }
     await done(t);
+    changed();
   }
 
   /* Цепочка узлов от корня до id */

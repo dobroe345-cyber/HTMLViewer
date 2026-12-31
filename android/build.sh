@@ -9,7 +9,7 @@ VERSION=${VERSION:-1}
 OUT=out
 rm -rf "$OUT"; mkdir -p "$OUT/assets/www/icons" "$OUT/classes" "$OUT/dex"
 
-for f in index.html style.css app.js db.js zip.js detect.js demo.js github.js sw.js py.html pyrun.py \
+for f in index.html style.css app.js db.js zip.js detect.js demo.js github.js backup.js sw.js py.html pyrun.py \
          manifest.webmanifest icon-180.png icon-192.png icon-512.png; do
   cp "../$f" "$OUT/assets/www/"
 done
