@@ -5,7 +5,7 @@ const PKG = 'com.dobroe.htmlviewer';
 
 (async () => {
   const [device] = await android.devices();
-  await device.shell('settings put global hidden_api_policy 1');
+  await device.shell('settings put secure immersive_mode_confirmations confirmed');   // системная подсказка съедает «Назад»
   const launch = async () => {
     await device.shell(`am start -n ${PKG}/.MainActivity`);
     const view = await device.webView({ pkg: PKG }, { timeout: 90000 });
