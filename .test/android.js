@@ -5,6 +5,9 @@ const PKG = 'com.dobroe.htmlviewer';
 
 (async () => {
   const [device] = await android.devices();
+  await device.shell('input keyevent 224');
+  await device.shell('wm dismiss-keyguard');
+  await wait(20000);   // даём эмулятору догрузиться
   await device.shell('settings put secure immersive_mode_confirmations confirmed');   // системная подсказка съедает «Назад»
   const launch = async () => {
     await device.shell(`am start -n ${PKG}/.MainActivity`);
@@ -12,7 +15,15 @@ const PKG = 'com.dobroe.htmlviewer';
     const page = await view.page();
     page.on('console', m => console.log('console', m.type(), m.text()));
     page.on('pageerror', e => console.log('pageerror', e.message));
-    await page.waitForSelector('text=Демо игра.html', { timeout: 90000 });
+    try {
+      await page.waitForSelector('text=Демо игра.html', { timeout: 45000 });
+    } catch (e) {
+      console.log('DIAG', JSON.stringify(await page.evaluate(() => ({ w: innerWidth, h: innerHeight, vis: document.visibilityState,
+        list: document.getElementById('list').getBoundingClientRect().toJSON(), game: !document.getElementById('game').hidden }))));
+      console.log('DIAG', String(await device.shell('dumpsys window | grep -E "mCurrentFocus|mFocusedApp|mDreamingLockscreen"')));
+      await shot('fail');
+      throw e;
+    }
     return page;
   };
   const shot = name => device.screenshot({ path: out + name + '.png' });
