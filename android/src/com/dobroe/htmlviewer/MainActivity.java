@@ -2,12 +2,19 @@ package com.dobroe.htmlviewer;
 
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.Manifest;
 import android.content.ClipData;
+import android.content.ContentValues;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.View;
 import android.view.ViewGroup;
@@ -27,9 +34,16 @@ import android.widget.FrameLayout;
 import android.widget.Toast;
 
 import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
+import java.text.SimpleDateFormat;
+import java.util.Date;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -39,7 +53,7 @@ import java.util.Map;
 public class MainActivity extends Activity {
     private static final String HOST = "dobroe345-cyber.github.io";
     private static final String BASE = "/HTMLViewer/";
-    private static final int PICK = 1, SAVE = 2;
+    private static final int PICK = 1, SAVE = 2, STORAGE = 3;
 
     private WebView web;
     private WebView site;          // открытая ссылка: отдельное окно без доступа к приложению
@@ -47,6 +61,8 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> chooser;
     private byte[] pendingSave;
     private boolean inGame;
+    private OutputStream backupOut;
+    private boolean askedStorage;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -224,6 +240,53 @@ public class MainActivity extends Activity {
         if (site != null) site.onResume();
     }
 
+    /** Кладёт копию в «Загрузки/HTML Viewer»: такие файлы остаются после удаления приложения. */
+    private String storeBackup(File source) {
+        SharedPreferences prefs = getSharedPreferences("backup", MODE_PRIVATE);
+        String uri = prefs.getString("uri", null);
+        String name = prefs.getString("name", null);
+        if (uri != null && copy(source, Uri.parse(uri))) return "Загрузки → HTML Viewer → " + name;
+
+        name = "HTMLViewer копия " + new SimpleDateFormat("dd.MM.yyyy HH-mm", Locale.US).format(new Date()) + ".zip";
+        Uri target = null;
+        if (Build.VERSION.SDK_INT >= 29) {
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+            values.put(MediaStore.MediaColumns.MIME_TYPE, "application/zip");
+            values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/HTML Viewer");
+            try {
+                target = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+            } catch (RuntimeException e) {
+                return "";
+            }
+        } else {
+            File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "HTML Viewer");
+            if (dir.isDirectory() || dir.mkdirs()) target = Uri.fromFile(new File(dir, name));
+        }
+        if (target == null || !copy(source, target)) return "";
+        prefs.edit().putString("uri", target.toString()).putString("name", name).apply();
+        return "Загрузки → HTML Viewer → " + name;
+    }
+
+    private boolean copy(File source, Uri target) {
+        try (InputStream in = new FileInputStream(source);
+             OutputStream out = getContentResolver().openOutputStream(target, "wt")) {
+            if (out == null) return false;
+            byte[] buffer = new byte[65536];
+            for (int n; (n = in.read(buffer)) > 0; ) out.write(buffer, 0, n);
+            return true;
+        } catch (IOException | RuntimeException e) {
+            return false;       // файл удалили или он от прошлой установки — сделаем новый
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
+        if (request == STORAGE && results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
+            web.evaluateJavascript("window.hvBackup && window.hvBackup()", null);
+        }
+    }
+
     private class Bridge {
         @JavascriptInterface
         public void play(final String orientation) {
@@ -249,6 +312,55 @@ public class MainActivity extends Activity {
                 play(orientation);
                 toast("Выйти — кнопка «Назад»");
             });
+        }
+
+        /* Копия игр приходит частями: start → chunk… → end. Всё это идёт по одному потоку моста. */
+        @JavascriptInterface
+        public boolean backupStart() {
+            if (Build.VERSION.SDK_INT < 29
+                    && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+                if (!askedStorage) {
+                    askedStorage = true;
+                    runOnUiThread(() -> requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, STORAGE));
+                }
+                return false;
+            }
+            try {
+                if (backupOut != null) backupOut.close();
+                backupOut = new FileOutputStream(new File(getCacheDir(), "backup.zip"));
+                return true;
+            } catch (IOException e) {
+                backupOut = null;
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public void backupChunk(String base64) {
+            if (backupOut == null) return;
+            try {
+                backupOut.write(Base64.decode(base64, Base64.DEFAULT));
+            } catch (IOException e) {
+                backupOut = null;       // нет места — прежнюю копию не трогаем
+            }
+        }
+
+        @JavascriptInterface
+        public String backupEnd() {
+            if (backupOut == null) return "";
+            try {
+                backupOut.close();
+            } catch (IOException e) {
+                return "";
+            } finally {
+                backupOut = null;
+            }
+            return storeBackup(new File(getCacheDir(), "backup.zip"));
+        }
+
+        @JavascriptInterface
+        public void backupForget() {
+            getSharedPreferences("backup", MODE_PRIVATE).edit().clear().apply();
         }
 
         @JavascriptInterface

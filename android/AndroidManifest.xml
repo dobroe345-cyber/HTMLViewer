@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.dobroe.htmlviewer">
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- только для старых телефонов (Android 9 и ниже): положить копию игр в «Загрузки» -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <application
         android:label="HTML Viewer"
         android:icon="@mipmap/ic_launcher"

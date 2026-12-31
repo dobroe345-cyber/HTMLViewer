@@ -62,6 +62,13 @@
     <span>Как пользоваться</span>
   </div>
   <div id="helpBody">
+    <h2>Копия игр</h2>
+    <p id="backupInfo"></p>
+    <button id="backupNow" class="go">Сохранить копию</button>
+    <button id="restore" class="go">Восстановить из копии</button>
+    <p class="note">Ключ GitHub в копию не кладётся.</p>
+    <input id="restorePicker" type="file" accept=".zip,application/zip" hidden>
+
     <h2>Как начать</h2>
     <ol>
       <li>Нажмите <b>Файл</b>, напишите имя (например <b>index.html</b>) и <b>Добавить</b>.</li>
@@ -162,6 +169,7 @@
 <script src="detect.js"></script>
 <script src="demo.js"></script>
 <script src="github.js"></script>
+<script src="backup.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

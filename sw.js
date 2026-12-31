@@ -6,9 +6,9 @@
  */
 importScripts('db.js');
 
-const CACHE = 'hv-v8';
+const CACHE = 'hv-v9';
 const PYTHON = 'hv-python';     // Python и pygame скачиваются один раз
-const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'db.js', 'zip.js', 'detect.js', 'demo.js', 'github.js', 'py.html', 'pyrun.py',
+const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'db.js', 'zip.js', 'detect.js', 'demo.js', 'github.js', 'backup.js', 'py.html', 'pyrun.py',
   'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png',
   ...'play file-add folder-add import code folder html file zip more back exit restart rotate joystick help'
     .split(' ').map(n => `icons/${n}.png`)];

@@ -245,3 +245,7 @@ nav #helpButton .ic { width: 32px; height: 32px; }
 }
 #keyState:empty { display: none; }
 #keyState { color: #fff; font-weight: 600; }
+
+.restore { margin: 22px 8px; text-align: center; color: var(--grey); font-size: 14px; }
+.restore p { margin: 0 0 10px; }
+.restore button { width: 100%; min-height: 46px; font-size: 15px; }
