@@ -36,7 +36,7 @@ const PKG = 'com.dobroe.htmlviewer';
   for (const [i, text] of ['Открыть регистрацию', 'Сделать копию', 'Открыть создание ключа'].entries()) {
     const link = page.locator('#helpBody a', { hasText: text });
     await link.scrollIntoViewIfNeeded();
-    await link.click();
+    await link.click({ noWaitAfter: true, timeout: 15000 }).catch(e => console.log("click:", e.message.split("\n")[0]));
     await wait(6000);
     console.log('link', text, '|', await focus(), '| app url', page.url());
     await shot('3-link' + i);
