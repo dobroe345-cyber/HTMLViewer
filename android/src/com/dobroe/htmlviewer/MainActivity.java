@@ -14,6 +14,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.provider.DocumentsContract;
 import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.View;
@@ -41,6 +42,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.text.SimpleDateFormat;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Locale;
@@ -119,6 +121,14 @@ public class MainActivity extends Activity {
                         .addCategory(Intent.CATEGORY_OPENABLE)
                         .setType("*/*")
                         .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                // «Восстановить из копии» — открываем выбор сразу в папке с копиями, а не в пустых «Недавних»
+                if (Build.VERSION.SDK_INT >= 26 && Arrays.toString(params.getAcceptTypes()).contains(".zip")) {
+                    intent = new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                            .addCategory(Intent.CATEGORY_OPENABLE)
+                            .setType("*/*")
+                            .putExtra(DocumentsContract.EXTRA_INITIAL_URI, DocumentsContract.buildDocumentUri(
+                                    "com.android.externalstorage.documents", "primary:Download/HTML Viewer"));
+                }
                 try {
                     startActivityForResult(intent, PICK);
                 } catch (ActivityNotFoundException e) {
