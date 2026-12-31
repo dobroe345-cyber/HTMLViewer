@@ -6,7 +6,7 @@
  */
 importScripts('db.js');
 
-const CACHE = 'hv-v2';
+const CACHE = 'hv-v3';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'db.js', 'zip.js', 'detect.js', 'demo.js',
   'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png',
   ...'play file-add folder-add import code folder html file zip more back exit restart rotate joystick'

@@ -77,7 +77,7 @@
       build, engine, controls, movement,
       // в скомпилированной сборке код не прочитать — джойстик включаем
       keys: !!build || controls.includes('клавиатура'),
-      touch: controls.includes('касания'),
+      touch: !build && controls.includes('касания'),
       orient: orientation(code, engine, controls, build)
     };
   }
