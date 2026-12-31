@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>HTML Viewer</title>
+<meta name="theme-color" content="#0b0b0c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="HTML Viewer">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <div class="row top">
+    <div class="brand"><b>HTML</b>VIEWER<small id="selName">игра не выбрана</small></div>
+    <button id="play" class="play" aria-disabled="true">▶ Играть</button>
+  </div>
+  <nav>
+    <button id="newFile">+ Файл</button>
+    <button id="newDir">+ Папка</button>
+    <button id="import">⇪ Из файлов</button>
+  </nav>
+  <div class="path">
+    <button id="back" aria-label="Назад">‹</button>
+    <div id="crumbs"></div>
+  </div>
+</header>
+
+<main id="list"></main>
+<input id="picker" type="file" multiple hidden>
+
+<div id="modal" class="modal" hidden>
+  <div class="box" role="dialog" aria-modal="true">
+    <h2 id="mTitle"></h2>
+    <div id="mBody"></div>
+    <input id="mInput" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+    <div id="mButtons"></div>
+  </div>
+</div>
+
+<div id="editor" class="screen" hidden>
+  <div class="bar">
+    <button id="edClose">✕ Закрыть</button>
+    <span id="edName"></span>
+    <button id="edSave" class="solid">Сохранить</button>
+  </div>
+  <textarea id="edText" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" wrap="off"></textarea>
+</div>
+
+<div id="game" class="screen" hidden>
+  <div id="frameBox"></div>
+  <div class="hud">
+    <button id="gExit">✕ Выход</button>
+    <button id="gReload" aria-label="Заново">↻</button>
+    <button id="gPad">Джойстик</button>
+  </div>
+  <div id="pad" hidden>
+    <div id="stick"><i></i></div>
+    <div class="keys">
+      <button id="kRun">БЕГ</button>
+      <button id="kJump">ПРЫЖОК</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" hidden></div>
+
+<script src="db.js"></script>
+<script src="zip.js"></script>
+<script src="detect.js"></script>
+<script src="demo.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

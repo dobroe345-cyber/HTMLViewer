@@ -1,0 +1,67 @@
+/*
+ * Проверка «это игра или нет».
+ * Нужны все три признака: движок (или игровой цикл), управление, движение (ходьба/бег).
+ * Это поиск по тексту кода, а не запуск, поэтому проверка приблизительная.
+ */
+(function (g) {
+  'use strict';
+  const CODE = /\.(html?|m?js|cjs|ts|jsx|tsx)$/i;
+  const LIBRARY = /(^|\/)(node_modules|vendor)\/|\.min\.m?js$|(^|\/)(three|babylon|phaser|pixi|playcanvas|matter|cannon|cannon-es|ammo|howler|jquery|nipplejs|kaboom|kaplay|GLTFLoader|DRACOLoader|OrbitControls|PointerLockControls|FBXLoader)([.\-](module|core|[\d.]+))*\.m?js$/i;
+
+  const ENGINE = [
+    ['Three.js', /\bTHREE\s*\.|from\s*['"][^'"]*\bthree(\.module)?(\.min)?(\.js)?['"]|three(\.module)?(\.min)?\.js/],
+    ['Babylon.js', /\bBABYLON\s*\.|babylon(\.min)?\.js|@babylonjs/],
+    ['Phaser', /\bPhaser\s*\.|phaser(\.min)?\.js/],
+    ['PixiJS', /\bPIXI\s*\.|pixi(\.min)?\.js/],
+    ['Kaboom', /\bkaboom\s*\(|\bkaplay\s*\(/],
+    ['PlayCanvas', /\bpc\.Application\b/],
+    ['свой игровой цикл', /requestAnimationFrame\s*\(|setAnimationLoop\s*\(|runRenderLoop\s*\(|setInterval\s*\(\s*(function\b|\(\s*\)\s*=>|[\w.]*(loop|update|tick|step|game|draw|frame)\w*)/i]
+  ];
+  const CONTROLS = [
+    ['клавиатура', /['"`](keydown|keyup|keypress)['"`]|\bonkey(down|up|press)\s*=|createCursorKeys|input\.keyboard|\bisKeyDown\s*\(|\bonKey(Down|Press)\s*\(/i],
+    ['касания', /['"`](touchstart|touchmove|pointerdown|pointermove)['"`]|\bon(touchstart|touchmove|pointerdown|pointermove)\s*=|\bnipplejs\b|input\.on\s*\(\s*['"]pointer/i],
+    ['мышь', /['"`](mousedown|mousemove)['"`]|\bon(mousedown|mousemove)\s*=|PointerLockControls/i],
+    ['геймпад', /getGamepads|gamepadconnected/]
+  ];
+  const WALK = [
+    /\.position\.[xyz]\s*[+\-]=/,
+    /\.position\.(add|addScaledVector|sub)\s*\(/,
+    /(\b|\.)(x|y|z|px|py|pz|vx|vy|vz|dx|dz)\s*[+\-]=(?!=)/,
+    /\b\w*(player|hero|char|pos)\w*[XYZ]\s*[+\-]=/i,
+    /\.(x|y|z)\s*=\s*[\w.\[\]]+\.(x|y|z)\s*[+\-]/,
+    /\bvelocity\b|setVelocity|setLinearVelocity|\.translate[XZ]\s*\(|moveForward|moveRight|moveWithCollisions|applyForce|applyImpulse|move(Player|Hero|Character)/i,
+    /\b\w*(player|hero)\w*\.move\s*\(/i
+  ];
+  const RUN = /sprint|\brun(Speed|ning)?\b|isRunning|shiftKey|Shift(Left|Right)|['"]Shift['"]|\bбег/i;
+
+  function strip(code) {
+    return code
+      .replace(/<!--[\s\S]*?-->/g, ' ')
+      .replace(/(^|[\s;{}(),=])\/\*[\s\S]*?\*\//g, '$1 ')
+      .replace(/(^|[\s;{}(),])\/\/[^\n]*/g, '$1');
+  }
+
+  /* sources: [{path, text}], paths: все имена файлов (для готовых сборок Unity/Godot) */
+  function analyze(sources, paths = []) {
+    const code = sources.filter(s => !LIBRARY.test(s.path)).map(s => strip(s.text)).join('\n');
+    const engine = ENGINE.filter(([, re]) => re.test(code)).map(([n]) => n);
+    const controls = CONTROLS.filter(([, re]) => re.test(code)).map(([n]) => n);
+    const walk = WALK.some(re => re.test(code));
+    const run = RUN.test(code);
+    const movement = walk ? (run ? ['ходьба', 'бег'] : ['ходьба']) : [];
+
+    let build = null;
+    const has = re => paths.some(p => re.test(p));
+    if (has(/\.pck$/i) && has(/\.wasm$/i)) build = 'Godot';
+    else if (has(/\.loader\.js$/i) && has(/\.wasm(\.(gz|br|unityweb))?$/i)) build = 'Unity';
+
+    return {
+      isGame: !!build || (engine.length > 0 && controls.length > 0 && movement.length > 0),
+      build, engine, controls, movement,
+      keys: controls.includes('клавиатура'),
+      touch: controls.includes('касания')
+    };
+  }
+
+  g.Detect = { analyze, CODE, LIBRARY };
+})(self);

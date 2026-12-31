@@ -1,0 +1,170 @@
+:root {
+  --black: #0b0b0c;
+  --panel: #151517;
+  --panel2: #1f1f22;
+  --line: #2e2e32;
+  --grey: #85858b;
+  --light: #d7d7da;
+  --white: #fff;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; }
+body {
+  display: flex; flex-direction: column;
+  background: var(--black); color: var(--light);
+  font: 16px/1.35 -apple-system, system-ui, Roboto, sans-serif;
+  overflow: hidden; -webkit-user-select: none; user-select: none;
+}
+button {
+  font: inherit; color: var(--light); background: var(--panel2);
+  border: 1px solid var(--line); border-radius: 3px;
+  min-height: 44px; padding: 0 14px; cursor: pointer; touch-action: manipulation;
+}
+button:active { background: #34343a; }
+
+/* ── верхнее меню как в КС ── */
+header {
+  background: linear-gradient(#1d1d20, #121214);
+  border-bottom: 1px solid var(--line);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+}
+.row.top { display: flex; align-items: center; gap: 12px; padding: 10px 12px; }
+.brand {
+  flex: 1; min-width: 0; font-size: 22px; letter-spacing: 3px; color: var(--grey);
+  font-family: "Avenir Next Condensed", "Roboto Condensed", system-ui, sans-serif;
+}
+.brand b { color: var(--white); margin-right: 6px; }
+.brand small {
+  display: block; font-size: 12px; letter-spacing: 0; color: var(--grey);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.play, nav button, .start {
+  font-family: "Avenir Next Condensed", "Roboto Condensed", system-ui, sans-serif;
+  text-transform: uppercase; letter-spacing: 1.5px; font-weight: 700;
+}
+.play {
+  min-height: 52px; min-width: 140px; font-size: 19px;
+  background: #2b2b2f; color: #6c6c72; border-color: #3a3a3f;
+  transition: background .2s, color .2s, box-shadow .2s;
+}
+.play.ready, .play.ready:active {
+  background: linear-gradient(#fff, #cfcfd3); color: #000; border-color: #fff;
+  box-shadow: 0 0 6px #fff, 0 0 22px rgba(255,255,255,.55);
+}
+nav { display: grid; grid-template-columns: 1fr 1fr 1.25fr; border-top: 1px solid var(--line); }
+nav button {
+  background: transparent; border: 0; border-right: 1px solid var(--line);
+  border-radius: 0; font-size: 14px; padding: 0 4px;
+}
+nav button:last-child { border-right: 0; }
+.path { display: flex; align-items: center; border-top: 1px solid var(--line); background: var(--black); }
+#back { border: 0; background: transparent; font-size: 28px; min-width: 48px; }
+#back:disabled { opacity: .25; }
+#crumbs { flex: 1; overflow-x: auto; white-space: nowrap; color: var(--grey); font-size: 14px; padding-right: 12px; }
+#crumbs span { display: inline-block; padding: 12px 2px; }
+#crumbs span:last-child { color: var(--white); }
+
+/* ── список ── */
+main {
+  flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  padding: 10px 10px calc(24px + env(safe-area-inset-bottom));
+  padding-left: calc(10px + env(safe-area-inset-left));
+  padding-right: calc(10px + env(safe-area-inset-right));
+}
+.item {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 8px; padding: 8px;
+  background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--line); border-radius: 3px;
+}
+.item.selected { background: #2c2c31; border-color: #fff; border-left-width: 3px; box-shadow: 0 0 10px rgba(255,255,255,.25); }
+.open {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px;
+  background: none; border: 0; padding: 0; text-align: left;
+}
+.open:active { background: none; opacity: .6; }
+.icon {
+  flex: none; width: 42px; height: 42px; display: grid; place-items: center;
+  background: var(--panel2); border-radius: 3px; font-size: 10px; font-weight: 800; color: var(--light);
+}
+.icon.dir::before { content: ""; width: 22px; height: 15px; background: var(--light); border-radius: 1px 2px 2px 2px;
+  box-shadow: 0 0 0 0 var(--light); clip-path: polygon(0 0, 42% 0, 52% 18%, 100% 18%, 100% 100%, 0 100%); }
+.icon.html { background: var(--light); color: #000; }
+.info { min-width: 0; }
+.info b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.info small { color: var(--grey); }
+.start { font-size: 13px; padding: 0 12px; }
+.item.selected .start { background: #fff; color: #000; }
+.more { min-width: 44px; padding: 0; font-size: 20px; }
+.empty { text-align: center; color: var(--grey); padding: 48px 24px; }
+
+/* ── окна ── */
+.modal {
+  position: fixed; inset: 0; z-index: 30; display: grid; place-items: center;
+  background: rgba(0,0,0,.72); padding: 16px;
+}
+.box {
+  width: min(420px, 100%); max-height: 100%; overflow-y: auto;
+  background: var(--panel); border: 1px solid #45454b; border-top: 3px solid #fff; border-radius: 3px; padding: 16px;
+}
+.box h2 { margin: 0 0 10px; font-size: 18px; color: #fff; overflow-wrap: anywhere; }
+#mBody { color: var(--light); overflow-wrap: anywhere; }
+#mBody p { margin: 0 0 10px; }
+#mBody ul { list-style: none; margin: 0 0 10px; padding: 0; }
+#mBody li { padding: 5px 0; border-bottom: 1px solid var(--line); }
+#mBody li.no { color: var(--grey); }
+#mInput {
+  width: 100%; min-height: 46px; margin: 4px 0; padding: 0 12px; font-size: 16px;
+  background: var(--black); color: #fff; border: 1px solid var(--grey); border-radius: 3px;
+}
+#mButtons { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+#mButtons .solid, .bar .solid { background: #fff; color: #000; border-color: #fff; font-weight: 700; }
+#mButtons .danger { border-style: dashed; color: var(--white); }
+#toast {
+  position: fixed; z-index: 40; left: 16px; right: 16px; bottom: calc(20px + env(safe-area-inset-bottom));
+  background: #fff; color: #000; padding: 12px 14px; border-radius: 3px; text-align: center; font-weight: 600;
+}
+
+/* ── редактор и игра ── */
+.screen { position: fixed; inset: 0; z-index: 20; background: var(--black); }
+#editor { display: flex; flex-direction: column; }
+.bar {
+  display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line);
+  padding: calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) 8px calc(8px + env(safe-area-inset-left));
+}
+.bar span { flex: 1; min-width: 0; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#edText {
+  flex: 1; width: 100%; resize: none; border: 0; outline: 0; padding: 12px;
+  background: var(--black); color: #e8e8ea; font: 16px/1.45 ui-monospace, Menlo, monospace;
+  -webkit-user-select: text; user-select: text; tab-size: 2;
+}
+#frameBox { position: absolute; }
+#frameBox iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #000; }
+#frameBox {
+  top: env(safe-area-inset-top); left: env(safe-area-inset-left);
+  right: env(safe-area-inset-right); bottom: env(safe-area-inset-bottom);
+}
+.hud {
+  position: absolute; top: calc(6px + env(safe-area-inset-top)); left: calc(6px + env(safe-area-inset-left));
+  display: flex; gap: 6px; opacity: .65;
+}
+.hud button { min-height: 34px; padding: 0 10px; font-size: 13px; background: rgba(20,20,22,.85); }
+.hud button.on { background: #fff; color: #000; }
+#pad { position: absolute; inset: 0; pointer-events: none; }
+#stick, .keys button { pointer-events: auto; touch-action: none; }
+#stick {
+  position: absolute; left: calc(24px + env(safe-area-inset-left)); bottom: calc(28px + env(safe-area-inset-bottom));
+  width: 130px; height: 130px; border-radius: 50%; background: rgba(255,255,255,.1); border: 2px solid rgba(255,255,255,.35);
+}
+#stick i {
+  position: absolute; left: 36px; top: 36px; width: 54px; height: 54px; border-radius: 50%;
+  background: rgba(255,255,255,.7); pointer-events: none;
+}
+.keys {
+  position: absolute; right: calc(20px + env(safe-area-inset-right)); bottom: calc(34px + env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; gap: 14px;
+}
+.keys button {
+  width: 76px; height: 76px; border-radius: 50%; padding: 0; font-size: 12px; font-weight: 800;
+  background: rgba(20,20,22,.6); border: 2px solid rgba(255,255,255,.45);
+}
+.keys button.on { background: rgba(255,255,255,.85); color: #000; }
