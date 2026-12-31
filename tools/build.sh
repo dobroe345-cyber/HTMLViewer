@@ -15,8 +15,8 @@ install_emsdk() {
 }
 
 build_cpp() {   # $1 = папка игры, $2 = куда складывать
-  install_emsdk
-  set +u; source /tmp/emsdk/emsdk_env.sh; set -u
+  install_emsdk > /dev/null 2>&1
+  set +u; export EMSDK_QUIET=1; source /tmp/emsdk/emsdk_env.sh; set -u
   local sources=() extra=()
   while IFS= read -r -d '' f; do sources+=("$f"); done < <(find "$1" -name '*.cpp' -print0)
   [ -d "$1/assets" ] && extra+=(--preload-file "$1/assets@/assets")

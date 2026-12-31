@@ -602,6 +602,17 @@
     return node.build && node.build.hash === hash && await FS.get(node.build.dir) ? node.build.dir : null;
   }
 
+  /* Лог длинный — сначала показываем сами ошибки */
+  function buildLog(log) {
+    const errors = log.split('\n');
+    const found = [];
+    for (let i = 0; i < errors.length && found.length < 30; i++) {
+      if (/(^|[\s:])error(\[E\d+\])?:/i.test(errors[i])) found.push(...errors.slice(i, i + 6).map(l => l.replace(/^.*\/games\/[^/]+\//, '')));
+    }
+    const full = `<pre>${esc(log.slice(-6000))}</pre>`;
+    return found.length ? `<pre>${esc(found.join('\n').slice(0, 4000))}</pre>` : full;
+  }
+
   async function compile(node, info, force = false) {
     if (!GH.token()) await tokenDialog();
     if (!GH.token()) return false;
@@ -623,7 +634,7 @@
     }
     if (!res) return false;
     if (!res.ok) {
-      const again = await dialog({ title: 'Ошибка в коде или сборке', html: `<pre>${esc(res.log.slice(-6000))}</pre>`,
+      const again = await dialog({ title: 'Ошибка в коде или сборке', html: buildLog(res.log),
         buttons: [{ label: 'Изменить код', value: 'edit', style: 'solid' }, { label: 'Собрать заново', value: 'again' }, { label: 'Закрыть', value: null }] });
       if (again === 'again') return compile(node, info, true);
       if (again === 'edit') await openEditor(node.kind === 'file' ? node : info.entry);
@@ -659,7 +670,7 @@
     if (!pick) return;
     if (pick === 'key') return tokenDialog();
     const data = await GH.artifact(pick.file);
-    if (!pick.ok) return dialog({ title: 'Ошибка сборки: ' + pick.name, html: `<pre>${esc(new TextDecoder().decode(data).slice(-6000))}</pre>` });
+    if (!pick.ok) return dialog({ title: 'Ошибка сборки: ' + pick.name, html: buildLog(new TextDecoder().decode(data)) });
     const node = await FS.add({ parent: cwd, name: pick.file, kind: 'file', data });
     await render();
     await handleZip(node);
