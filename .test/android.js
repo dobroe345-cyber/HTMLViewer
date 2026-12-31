@@ -33,32 +33,45 @@ const PKG = 'com.dobroe.htmlviewer';
   await wait(1000);
 
   await page.click('#helpButton'); await wait(1500); await shot('2-help');
+  // после перехода по ссылке Playwright «ждёт навигацию», поэтому дальше всё делаем через evaluate
+  const helpState = () => page.evaluate(() => ({ open: !document.getElementById('help').hidden, scroll: document.getElementById('helpBody').scrollTop }));
+  const start = async () => { await device.shell(`am start -n ${PKG}/.MainActivity`); await wait(5000); };
+  const reconnect = async () => {
+    page = await (await device.webView({ pkg: PKG }, { timeout: 60000 })).page();
+    await page.waitForSelector('#helpBody', { state: 'attached' });
+    await wait(4000);
+  };
   for (const [i, text] of ['Открыть регистрацию', 'Сделать копию', 'Открыть создание ключа'].entries()) {
-    const link = page.locator('#helpBody a', { hasText: text });
-    await link.scrollIntoViewIfNeeded();
-    await link.click({ noWaitAfter: true, timeout: 15000 }).catch(e => console.log("click:", e.message.split("\n")[0]));
-    await wait(6000);
+    await page.evaluate(t => {
+      const a = [...document.querySelectorAll('#helpBody a')].find(x => x.textContent.includes(t));
+      a.scrollIntoView({ block: 'center' });
+      a.click();
+    }, text);
+    await wait(7000);
     console.log('link', text, '|', await focus(), '| app url', page.url());
     await shot('3-link' + i);
-    await device.shell(`am start -n ${PKG}/.MainActivity`);
-    await wait(3000);
-    let lost = false;
-    try { await page.evaluate(() => 1); } catch (e) {
-      lost = true;                       // система закрыла приложение — подключаемся заново
-      page = await (await device.webView({ pkg: PKG }, { timeout: 60000 })).page();
-      await page.waitForSelector('#helpBody', { state: 'attached' });
-      await wait(3000);
-    }
-    console.log('back in app: restarted', lost, '| pid', await pid(), '| help open', await page.isVisible('#help'),
-      '| scroll', await page.evaluate(() => document.getElementById('helpBody').scrollTop), '|', await focus());
+    await start();
+    console.log('  back: pid', await pid(), JSON.stringify(await helpState()), '|', await focus());
   }
-  await page.locator('#keyInput').scrollIntoViewIfNeeded();
-  await page.fill('#keyInput', 'github_pat_nevernyj');
-  await page.click('#keySave');
-  await wait(6000);
-  console.log('bad key:', await page.innerText('#keyState'));
-  await shot('4-key');
-  await device.shell('input keyevent 4'); await wait(1500);
-  console.log('help closed by back', await page.isHidden('#help'), await focus());
+
+  await device.shell(`am force-stop ${PKG}`);          // как если бы телефон сам закрыл приложение
+  await start(); await reconnect();
+  console.log('after kill:', JSON.stringify(await helpState()));
+  await shot('4-resumed');
+
+  await page.evaluate(() => {
+    const input = document.getElementById('keyInput');
+    input.scrollIntoView({ block: 'center' });
+    input.value = 'github_pat_nevernyj';
+    document.getElementById('keySave').click();
+  });
+  await wait(8000);
+  console.log('bad key:', await page.evaluate(() => document.getElementById('keyState').innerText));
+  await shot('5-key');
+  await device.shell('input keyevent 4'); await wait(2000);
+  console.log('help closed by back', !(await helpState()).open, await focus());
+  await device.shell(`am force-stop ${PKG}`);
+  await start(); await reconnect();
+  console.log('closed help stays closed', !(await helpState()).open);
   await device.close();
 })().catch(e => { console.error(e); process.exit(1); });
