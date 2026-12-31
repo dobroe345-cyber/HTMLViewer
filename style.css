@@ -60,6 +60,7 @@ header {
 .ic-exit { --i: url(icons/exit.png); }
 .ic-restart { --i: url(icons/restart.png); }
 .ic-rotate { --i: url(icons/rotate.png); }
+.ic-help { --i: url(icons/help.png); }
 .ic-joystick { --i: url(icons/joystick.png); }
 
 /* кнопка «Играть»: скошенная плашка */
@@ -80,7 +81,7 @@ header {
 }
 @keyframes sheen { 0%, 55% { left: -60px; } 100% { left: 120%; } }
 .play.ready:active { transform: translateY(2px); }
-nav { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); }
+nav { display: grid; grid-template-columns: 1fr 1fr 1.3fr 68px; border-top: 1px solid var(--line); }
 nav button {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
   min-height: 58px; background: transparent; border: 0; border-right: 1px solid var(--line);
@@ -212,3 +213,35 @@ main {
 .bar button { padding: 0 8px; font-size: 13px; }
 .bar span { font-size: 13px; }
 #edPlay { display: grid; place-items: center; min-width: 48px; background: #fff; color: #000; }
+
+nav #helpButton .ic { width: 32px; height: 32px; }
+#selName { cursor: pointer; }
+.box { position: relative; }
+#mMore .x { position: absolute; top: 8px; right: 8px; min-height: 34px; min-width: 34px; padding: 0; }
+.moreInfo { width: 100%; margin-top: 10px; background: transparent; border: 0; color: var(--grey); }
+.types p { margin: 4px 0 8px; color: var(--grey); font-size: 14px; }
+.types button { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; text-align: left; }
+.types small { color: var(--grey); }
+#help { display: flex; flex-direction: column; }
+#helpBody {
+  flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; overflow-wrap: anywhere;
+  padding: 4px calc(16px + env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+}
+#helpBody h2 { color: #fff; font-size: 19px; margin: 24px 0 8px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+#helpBody h3 { color: #fff; font-size: 16px; margin: 20px 0 6px; }
+#helpBody p, #helpBody ul, #helpBody ol { margin: 0 0 10px; }
+#helpBody ul, #helpBody ol { padding-left: 22px; }
+#helpBody li { margin-bottom: 6px; }
+#helpBody b { color: #fff; }
+#helpBody .note { color: var(--grey); font-size: 14px; }
+#helpBody .go, #helpBody button {
+  display: flex; align-items: center; justify-content: center; width: 100%; min-height: 46px; margin: 0 0 10px;
+  border: 1px solid var(--grey); border-radius: 3px; text-decoration: none; color: #fff; background: var(--panel2); font-weight: 600;
+}
+#helpBody button.solid { background: #fff; color: #000; }
+#helpBody input {
+  width: 100%; min-height: 46px; margin: 0 0 8px; padding: 0 12px; font-size: 16px;
+  background: #000; color: #fff; border: 1px solid var(--grey); border-radius: 3px; -webkit-user-select: text; user-select: text;
+}
+#keyState:empty { display: none; }
+#keyState { color: #fff; font-weight: 600; }
