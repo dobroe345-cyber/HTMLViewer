@@ -79,7 +79,8 @@ public class MainActivity extends Activity {
                 boolean external = ("http".equals(scheme) || "https".equals(scheme)) && !HOST.equals(url.getHost());
                 if (!external || !request.isForMainFrame()) return false;
                 try {
-                    startActivity(new Intent(Intent.ACTION_VIEW, url));   // ссылки — в обычный браузер
+                    // ссылки — в обычный браузер, отдельным окном: приложение остаётся там же, где было
+                    startActivity(new Intent(Intent.ACTION_VIEW, url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 } catch (ActivityNotFoundException e) {
                     toast("Нет браузера для ссылки");
                 }
