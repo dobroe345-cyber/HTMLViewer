@@ -1,0 +1,91 @@
+12-31 17:47:05.358   547   600 I ActivityManager: Killing 3971:com.android.intentresolver/u0a92 (adj 0): change com.android.intentresolver
+12-31 17:47:05.559  1570  3883 W libc    : Access denied finding property "ro.incremental.enable"
+12-31 17:47:05.855   547   600 I ActivityManager: Killing 4007:com.android.nfc/1027 (adj 0): change com.android.nfc
+12-31 17:47:06.340  1570  3733 W libc    : Access denied finding property "ro.hardware.chipname"
+12-31 17:47:06.526   547   600 I ActivityManager: Killing 2398:com.google.android.gm/u0a140 (adj 0): change com.google.android.gm
+12-31 17:47:07.266  3285  3303 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-31 17:47:07.267  3285  3303 W libc    : Access denied finding property "service.adb.tls.port"
+12-31 17:47:09.924  3285  3303 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-31 17:47:09.928  3285  3303 W libc    : Access denied finding property "service.adb.tls.port"
+12-31 17:47:10.022   547   600 I ActivityManager: Killing 4419:com.google.android.settings.intelligence/u0a117 (adj 0): change com.google.android.settings.intelligence
+12-31 17:47:10.088   547   577 W ActivityManager: ProcessRecord{471aaf0 0:com.google.android.settings.intelligence/u0a117} is attached to a previous process 4419
+12-31 17:47:11.450  3285  3303 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-31 17:47:11.450  3285  3303 W libc    : Access denied finding property "service.adb.tls.port"
+12-31 17:47:12.649  1153  1174 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-31 17:47:13.211  1153  1174 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-31 17:47:13.214  1153  1174 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-31 17:47:13.334  1153  1174 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-31 17:47:13.434  3285  3303 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-31 17:47:13.446  3285  3303 W libc    : Access denied finding property "service.adb.tls.port"
+12-31 17:47:13.961  1153  1174 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-31 17:47:14.005  1153  1174 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-31 17:47:14.005  1153  1174 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-31 17:47:15.107  3285  3758 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-31 17:47:15.108  3285  3758 W libc    : Access denied finding property "service.adb.tls.port"
+12-31 17:47:18.333  3285  3758 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-31 17:47:18.333  3285  3758 W libc    : Access denied finding property "service.adb.tls.port"
+12-31 17:47:18.671  1570  3727 W libc    : Access denied finding property "ro.hardware.chipname"
+12-31 17:47:19.376  3285  4927 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-31 17:47:19.377  3285  4927 W libc    : Access denied finding property "service.adb.tls.port"
+12-31 17:47:20.465  3285  3758 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-31 17:47:20.465  3285  3758 W libc    : Access denied finding property "service.adb.tls.port"
+12-31 17:47:26.072  1153  1464 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-31 17:47:26.073  1153  1464 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-31 17:47:26.219  1153  1464 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-31 17:47:27.737  3285  4927 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-31 17:47:27.737  3285  4927 W libc    : Access denied finding property "service.adb.tls.port"
+12-31 17:47:29.173   547   600 I ActivityManager: Killing 4531:com.google.android.settings.intelligence/u0a117 (adj 0): change com.google.android.settings.intelligence
+12-31 17:47:29.203  1153  1464 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-31 17:47:29.238  1153  1464 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-31 17:47:29.239  1153  1464 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-31 17:47:29.315  1153  1464 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-31 17:47:29.356  1153  4612 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-31 17:47:29.357  1153  1464 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-31 17:47:29.357  1153  1464 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-31 17:47:29.506  1153  4612 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-31 17:47:29.534  1153  4612 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-31 17:47:29.709  1153  4612 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-31 17:47:30.435  1153  4612 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-31 17:47:30.455  1153  4612 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-31 17:47:30.455  1153  4612 W libc    : Access denied finding property "ro.vendor.aware_available"
+12-31 17:47:32.089   547  1803 I ActivityManager: Process com.google.android.gms (pid 1570) has died: fg  BTOP
+12-31 17:47:32.130   547  2174 I ActivityManager: Process com.google.android.gms.persistent (pid 1508) has died: fg  BTOP
+12-31 17:47:32.654  3285  3758 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-31 17:47:32.654  3285  3758 W libc    : Access denied finding property "service.adb.tls.port"
+12-31 17:47:33.689  5493  5668 W libc    : Access denied finding property "ro.hardware.chipname"
+12-31 17:47:34.189   547  2174 I ActivityManager: Process com.google.android.gms.ui (pid 4703) has died: fg  SVC 
+12-31 17:47:34.574  5493  5678 W libc    : Access denied finding property "ro.incremental.enable"
+12-31 17:47:36.637  3285  3758 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-31 17:47:36.637  3285  3758 W libc    : Access denied finding property "service.adb.tls.port"
+12-31 17:47:41.418  3285  3758 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-31 17:47:41.419  3285  3758 W libc    : Access denied finding property "service.adb.tls.port"
+12-31 17:47:41.542  5493  5667 W libc    : Access denied finding property "ro.hardware.chipname"
+12-31 17:47:42.161  3285  5439 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-31 17:47:42.161  3285  5439 W libc    : Access denied finding property "service.adb.tls.port"
+12-31 17:47:48.835   152   152 I lowmemorykiller: lmkd data connection established
+12-31 17:47:48.869   152   152 I lowmemorykiller: Using psi monitors for memory pressure detection
+12-31 17:47:48.869   152   152 I lowmemorykiller: Properties reinitilized
+12-31 17:47:48.869  6191  6191 I lowmemorykiller: lmkd updated properties successfully
+12-31 17:47:48.869   152   152 I lowmemorykiller: lmkd data connection dropped
+12-31 17:47:48.869   152   152 I lowmemorykiller: closing lmkd data connection
+12-31 17:47:49.339  3285  3304 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-31 17:47:49.339  3285  3304 W libc    : Access denied finding property "service.adb.tls.port"
+12-31 17:48:34.846  5493  6680 W libc    : Access denied finding property "ro.hardware.chipname"
+12-31 17:48:35.509  3285  6672 W libc    : Access denied finding property "service.adb.tls.port"
+12-31 17:49:26.050   913   968 W libc    : Access denied finding property "ro.incremental.enable"
+12-31 17:49:36.561  3285  7486 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-31 17:49:36.562  3285  7486 W libc    : Access denied finding property "service.adb.tls.port"
+12-31 17:49:36.704  3285  7487 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-31 17:49:36.704  3285  7487 W libc    : Access denied finding property "service.adb.tls.port"
+12-31 17:49:50.443   547   577 I ActivityManager: Killing 7205:com.dobroe.htmlviewer/u0a192 (adj 0): stop com.dobroe.htmlviewer due to deletePackageX
+12-31 17:49:50.443   547   577 I ActivityManager: Killing 7257:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0a192i0 (adj 0): isolated not needed
+12-31 17:49:50.444   547   577 W ActivityTaskManager: Force removing ActivityRecord{fadd442 u0 com.dobroe.htmlviewer/.MainActivity t8 f}}: app died, no saved state
+12-31 17:49:56.017  5450  7733 W libc    : Access denied finding property "ro.incremental.enable"
+12-31 17:50:13.519  8241  8241 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-31 17:50:13.522  8241  8241 I AndroidRuntime: Using default boot image
+12-31 17:50:13.522  8241  8241 I AndroidRuntime: Leaving lock profiling enabled
+12-31 17:50:13.669  8241  8241 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-31 17:50:13.669  8241  8241 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-31 17:50:13.669  8241  8241 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-31 17:50:13.671  8241  8241 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-31 17:50:14.736  8241  8241 D AndroidRuntime: Shutting down VM

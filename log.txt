@@ -1,0 +1,16 @@
+fresh: ["Демо игра.html"] | files: ls: /sdcard/Download/HTML Viewer: No such file or directory
+after folder: total 8
+-rwxrwx--- 1 u0_a186 media_rw 2752 2026-12-31 17:49 HTMLViewer\ копия\ 31.12.2026\ 17-49.zip
+after link (same file expected): total 8
+-rwxrwx--- 1 u0_a186 media_rw 2909 2026-12-31 17:49 HTMLViewer\ копия\ 31.12.2026\ 17-49.zip
+before uninstall: ["Моя папка","Гугл.url","Демо игра.html"]
+after uninstall: total 8
+-rwxrwx--- 1 u0_a186 media_rw 2909 2026-12-31 17:49 HTMLViewer\ копия\ 31.12.2026\ 17-49.zip
+All files should be loaded. Notifying the device.
+reinstalled: ["Демо игра.html"] | banner true
+picker | mCurrentFocus=Window{27b6e47 u0 com.google.android.documentsui/com.android.documentsui.picker.PickActivity}
+file visible in first view true
+restored: ["Моя папка","Гугл.url","Демо игра.html"] | mCurrentFocus=Window{ddac65c u0 com.dobroe.htmlviewer/com.dobroe.htmlviewer.MainActivity}
+files at end: total 16
+-rwxrwx--- 1 u0_a186 media_rw 2909 2026-12-31 17:49 HTMLViewer\ копия\ 31.12.2026\ 17-49.zip
+-rwxrwx--- 1 u0_a186 media_rw 2909 2026-12-31 17:50 HTMLViewer\ копия\ 31.12.2026\ 17-50.zip
