@@ -10,8 +10,10 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.util.Base64;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ServiceWorkerClient;
 import android.webkit.ServiceWorkerController;
 import android.webkit.ValueCallback;
@@ -21,6 +23,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 import android.widget.Toast;
 
 import java.io.ByteArrayInputStream;
@@ -39,6 +42,8 @@ public class MainActivity extends Activity {
     private static final int PICK = 1, SAVE = 2;
 
     private WebView web;
+    private WebView site;          // открытая ссылка: отдельное окно без доступа к приложению
+    private FrameLayout root;
     private ValueCallback<Uri[]> chooser;
     private byte[] pendingSave;
     private boolean inGame;
@@ -48,7 +53,9 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         web = new WebView(this);
         web.setBackgroundColor(0xff0b0b0c);
-        setContentView(web);
+        root = new FrameLayout(this);
+        root.addView(web);
+        setContentView(root);
 
         if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             WebView.setWebContentsDebuggingEnabled(true);
@@ -157,6 +164,66 @@ public class MainActivity extends Activity {
         if (focus && inGame) immersive(true);
     }
 
+    private void leaveGame() {
+        inGame = false;
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+        immersive(false);
+    }
+
+    /** Сайт по ссылке на весь экран. У этого окна нет моста HVNative, чужая страница приложением не управляет. */
+    private void openSite(String url) {
+        site = new WebView(this);
+        site.setBackgroundColor(0xff000000);
+        WebSettings settings = site.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setDatabaseEnabled(true);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setUseWideViewPort(true);
+        settings.setLoadWithOverviewMode(true);
+        site.setWebChromeClient(new WebChromeClient());
+        site.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                String scheme = request.getUrl().getScheme();
+                return !"https".equals(scheme) && !"http".equals(scheme);   // ссылки в другие программы не открываем
+            }
+
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                closeSite();
+                return true;
+            }
+        });
+        root.addView(site, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        web.setVisibility(View.INVISIBLE);
+        site.requestFocus();
+        site.loadUrl(url);
+    }
+
+    private void closeSite() {
+        if (site == null) return;
+        root.removeView(site);
+        site.destroy();
+        site = null;
+        web.setVisibility(View.VISIBLE);
+        leaveGame();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (site != null) site.onPause();      // чтобы звук не играл в фоне
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (site != null) site.onResume();
+    }
+
     private class Bridge {
         @JavascriptInterface
         public void play(final String orientation) {
@@ -171,10 +238,16 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void menu() {
+            runOnUiThread(MainActivity.this::leaveGame);
+        }
+
+        @JavascriptInterface
+        public void open(final String url, final String orientation) {
             runOnUiThread(() -> {
-                inGame = false;
-                setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
-                immersive(false);
+                if (site != null || url == null || !url.startsWith("https://")) return;
+                openSite(url);
+                play(orientation);
+                toast("Выйти — кнопка «Назад»");
             });
         }
 
@@ -224,6 +297,11 @@ public class MainActivity extends Activity {
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
+        if (site != null) {
+            if (site.canGoBack()) site.goBack();
+            else closeSite();
+            return;
+        }
         web.evaluateJavascript("!!(window.hvBack && window.hvBack())", handled -> {
             if (!"true".equals(handled)) MainActivity.super.onBackPressed();
         });

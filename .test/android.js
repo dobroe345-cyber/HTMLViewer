@@ -21,59 +21,21 @@ const PKG = 'com.dobroe.htmlviewer';
   console.log('pid', await pid());
   const lit = () => page.evaluate(() => document.getElementById('play').classList.contains('ready'));
 
-  const row = page.locator('.item', { hasText: 'Демо игра.html' }).locator('.open');
-  await row.click(); await wait(500); console.log('selected', await lit());
-  await row.click(); await wait(500); console.log('deselected', !(await lit()));
-
-  await page.click('#newFile'); await wait(2000); await shot('1-newfile');
-  await page.fill('#mInput', 'index.html');
+  await page.click('#newFile'); await page.click('#mButtons >> text=Создать ссылку');
+  await page.fill('#mLink', 'google.com'); await page.fill('#mInput', 'Гугл');
   await page.click('#mButtons >> text=Добавить');
-  await page.waitForSelector('#editor:not([hidden])');
-  console.log('file', await page.innerText('#edName'));
-  await page.click('#edClose');
-  await wait(1000);
-
-  await page.click('#helpButton'); await wait(1500); await shot('2-help');
-  // после перехода по ссылке Playwright «ждёт навигацию», поэтому дальше всё делаем через evaluate
-  const helpState = () => page.evaluate(() => ({ open: !document.getElementById('help').hidden, scroll: document.getElementById('helpBody').scrollTop }));
-  const start = async () => { await device.shell(`am start -n ${PKG}/.MainActivity`); await wait(5000); };
-  const reconnect = async () => {
-    page = await (await device.webView({ pkg: PKG }, { timeout: 60000 })).page();
-    await page.waitForSelector('#list .item', { state: 'attached', timeout: 60000 });   // приложение полностью запустилось
-    await wait(4000);
-    console.log('reconnected', page.url());
-  };
-  for (const [i, text] of ['Открыть регистрацию', 'Сделать копию', 'Открыть создание ключа'].entries()) {
-    await page.evaluate(t => {
-      const a = [...document.querySelectorAll('#helpBody a')].find(x => x.textContent.includes(t));
-      a.scrollIntoView({ block: 'center' });
-      a.click();
-    }, text);
-    await wait(7000);
-    console.log('link', text, '|', await focus(), '| app url', page.url());
-    await shot('3-link' + i);
-    await start();
-    console.log('  back: pid', await pid(), JSON.stringify(await helpState()), '|', await focus());
-  }
-
-  await device.shell(`am force-stop ${PKG}`);          // как если бы телефон сам закрыл приложение
-  await start(); await reconnect();
-  console.log('after kill:', JSON.stringify(await helpState()));
-  await shot('4-resumed');
-
-  await page.evaluate(() => {
-    const input = document.getElementById('keyInput');
-    input.scrollIntoView({ block: 'center' });
-    input.value = 'github_pat_nevernyj';
-    document.getElementById('keySave').click();
-  });
-  await wait(8000);
-  console.log('bad key:', await page.evaluate(() => document.getElementById('keyState').innerText));
-  await shot('5-key');
+  await page.waitForSelector('text=Ссылка добавлена');
+  await shot('1-added');
+  const state = () => page.evaluate(() => ({ visible: document.visibilityState, game: !document.getElementById('game').hidden }));
+  await page.evaluate(() => document.querySelector('#mButtons .solid').click());   // ▶ Играть
+  await wait(12000);
+  console.log('site open', JSON.stringify(await state()), await focus());
+  await shot('2-site');
+  await device.shell('input keyevent 4'); await wait(3000);
+  console.log('after back', JSON.stringify(await state()), await focus());
+  await shot('3-back');
+  await page.evaluate(() => document.getElementById('helpButton').click()); await wait(1000);
   await device.shell('input keyevent 4'); await wait(2000);
-  console.log('help closed by back', !(await helpState()).open, await focus());
-  await device.shell(`am force-stop ${PKG}`);
-  await start(); await reconnect();
-  console.log('closed help stays closed', !(await helpState()).open);
+  console.log('help closed by back', await page.evaluate(() => document.getElementById('help').hidden), await focus());
   await device.close();
 })().catch(e => { console.error(e); process.exit(1); });
