@@ -7,6 +7,7 @@ const PKG = 'com.dobroe.htmlviewer';
   const [device] = await android.devices();
   await device.shell('input keyevent 224');
   await device.shell('wm dismiss-keyguard');
+  await device.shell('settings put global hide_error_dialogs 1');   // зависания лаунчера эмулятора не должны загораживать экран
   await device.shell('settings put secure immersive_mode_confirmations confirmed');
   await wait(150000);   // службы Google перезапускаются после загрузки и закрывают приложения
   await device.shell(`am start -n ${PKG}/.MainActivity`);
