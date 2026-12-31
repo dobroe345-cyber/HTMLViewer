@@ -39,8 +39,9 @@ const PKG = 'com.dobroe.htmlviewer';
   const start = async () => { await device.shell(`am start -n ${PKG}/.MainActivity`); await wait(5000); };
   const reconnect = async () => {
     page = await (await device.webView({ pkg: PKG }, { timeout: 60000 })).page();
-    await page.waitForSelector('#helpBody', { state: 'attached' });
+    await page.waitForSelector('#list .item', { state: 'attached', timeout: 60000 });   // приложение полностью запустилось
     await wait(4000);
+    console.log('reconnected', page.url());
   };
   for (const [i, text] of ['Открыть регистрацию', 'Сделать копию', 'Открыть создание ключа'].entries()) {
     await page.evaluate(t => {
