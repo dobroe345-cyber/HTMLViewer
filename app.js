@@ -592,7 +592,24 @@
     if (toKey) $('keySteps').scrollIntoView();
   }
   $('helpButton').onclick = () => openHelp(false);
-  $('helpClose').onclick = () => { $('help').hidden = true; $('keyInput').value = ''; };
+  $('helpClose').onclick = () => {
+    $('help').hidden = true;
+    $('keyInput').value = '';
+    try { localStorage.removeItem('hv_help'); } catch {}
+  };
+
+  // пока человек ходит в браузер за ключом, телефон может закрыть приложение — потом вернём на то же место
+  $('helpBody').addEventListener('click', e => {
+    if (!e.target.closest('a')) return;
+    try { localStorage.setItem('hv_help', JSON.stringify({ time: Date.now(), y: $('helpBody').scrollTop })); } catch {}
+  });
+  function resumeHelp() {
+    let saved;
+    try { saved = JSON.parse(localStorage.getItem('hv_help')); } catch {}
+    if (!saved || Date.now() - saved.time > 30 * 60000) return;
+    openHelp(false);
+    $('helpBody').scrollTop = saved.y;
+  }
 
   $('keySave').onclick = () => guard(async () => {
     const value = $('keyInput').value.trim();
@@ -964,5 +981,6 @@
     }
     try { localStorage.setItem('hv_seeded', '1'); } catch {}
     await render();
+    resumeHelp();
   });
 })();
