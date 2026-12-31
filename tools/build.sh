@@ -22,7 +22,7 @@ build_cpp() {   # $1 = папка игры, $2 = куда складывать
   [ -d "$1/assets" ] && extra+=(--preload-file "$1/assets@/assets")
   # свои ключи компилятора можно перечислить в games/<имя>/flags.txt
   [ -f "$1/flags.txt" ] && read -r -a more < <(tr '\n' ' ' < "$1/flags.txt") && extra+=("${more[@]}")
-  em++ "${sources[@]}" -O2 -std=c++17 -sUSE_SDL=2 -sMAX_WEBGL_VERSION=2 -sALLOW_MEMORY_GROWTH=1 \
+  em++ "${sources[@]}" -O2 -std=c++17 -sUSE_SDL=2 -sMAX_WEBGL_VERSION=2 -sALLOW_MEMORY_GROWTH=1 -sASYNCIFY \
     "${extra[@]}" --shell-file "$ROOT/tools/shell.html" -o "$2/index.html"
 }
 
@@ -66,10 +66,10 @@ for dir in "$ROOT"/games/*/; do
   if [ $code -eq 0 ]; then
     (cd "$work" && zip -qr "$OUT/$name.zip" .)
     rm "$OUT/$name.log"
-    printf '%s\t%s\n' "$name" ok >> "$RESULTS"
+    printf '%s\t%s\t%s\n' "$name" ok "$(git rev-parse "HEAD:games/$name")" >> "$RESULTS"
   else
     tail -40 "$OUT/$name.log"
-    printf '%s\t%s\n' "$name" fail >> "$RESULTS"
+    printf '%s\t%s\t%s\n' "$name" fail "$(git rev-parse "HEAD:games/$name")" >> "$RESULTS"
   fi
 done
 
@@ -77,9 +77,9 @@ python3 - "$RESULTS" "$OUT/list.json" <<'PY'
 import json, sys
 games = []
 for line in open(sys.argv[1], encoding='utf-8'):
-    name, state = line.rstrip('\n').split('\t')
+    name, state, src = line.rstrip('\n').split('\t')
     ok = state == 'ok'
-    games.append({'name': name, 'ok': ok, 'file': name + ('.zip' if ok else '.log')})
+    games.append({'name': name, 'ok': ok, 'file': name + ('.zip' if ok else '.log'), 'src': src})
 json.dump(games, open(sys.argv[2], 'w', encoding='utf-8'), ensure_ascii=False)
 print(games)
 PY

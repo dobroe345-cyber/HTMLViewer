@@ -17,7 +17,7 @@
 
 <header>
   <div class="row top">
-    <div class="brand"><b>HTML</b>VIEWER<small id="selName">игра не выбрана</small></div>
+    <div class="brand"><span class="title"><b>HTML</b><span>VIEWER</span></span><small id="selName">игра не выбрана</small></div>
     <span class="playWrap"><button id="play" class="play" aria-disabled="true"><i class="ic ic-play"></i><span>Играть</span></button></span>
   </div>
   <nav>
@@ -46,8 +46,10 @@
 
 <div id="editor" class="screen" hidden>
   <div class="bar">
-    <button id="edClose">✕ Закрыть</button>
+    <button id="edClose" aria-label="Закрыть">✕</button>
     <span id="edName"></span>
+    <button id="edClear">Очистить</button>
+    <button id="edPlay" aria-label="Играть"><i class="ic ic-play"></i></button>
     <button id="edSave" class="solid">Сохранить</button>
   </div>
   <textarea id="edText" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" wrap="off"></textarea>
@@ -80,6 +82,7 @@
 <script src="zip.js"></script>
 <script src="detect.js"></script>
 <script src="demo.js"></script>
+<script src="github.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

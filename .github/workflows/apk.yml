@@ -1,0 +1,36 @@
+name: APK для Android
+
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', 'icons/**', '*.js', '*.html', '*.css', 'pyrun.py', 'manifest.webmanifest']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Android SDK
+        run: |
+          [ -f "$ANDROID_HOME/platforms/android-34/android.jar" ] || yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34"
+      - name: Собрать APK
+        run: VERSION=$GITHUB_RUN_NUMBER bash android/build.sh
+      - name: Выложить в Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK=android/out/HTMLViewer.apk
+          if gh release view apk >/dev/null 2>&1; then
+            gh release upload apk "$APK" --clobber
+          else
+            gh release create apk "$APK" --title "HTML Viewer для Android" --notes "Скачайте HTMLViewer.apk и установите." --target "$GITHUB_SHA"
+          fi

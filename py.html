@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; touch-action: none; color: #ddd; font: 14px system-ui, sans-serif; }
+  canvas { display: block; width: 100% !important; height: 100% !important; object-fit: contain; }
+  #msg { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 16px; }
+  pre { max-height: 90vh; max-width: 90vw; overflow: auto; text-align: left; white-space: pre-wrap; font-size: 12px; }
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
+<div id="msg">Загружаю Python…<br>В первый раз нужен интернет.</div>
+<script src="db.js"></script>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js" crossorigin="anonymous"></script>
+<script>
+const msg = document.getElementById('msg');
+function fail(text) {
+  msg.hidden = false; msg.style.display = 'grid';
+  const pre = document.createElement('pre');
+  pre.textContent = text;
+  msg.replaceChildren(pre);
+  window.hvError = text;
+}
+(async () => {
+  try {
+    if (typeof loadPyodide === 'undefined') throw new Error('Нет интернета: Python не загрузился.');
+    const node = await FS.get(new URLSearchParams(location.search).get('id'));
+    if (!node) throw new Error('Файл не найден');
+    const py = await loadPyodide();
+    py.canvas.setCanvas2D(document.getElementById('canvas'));
+    py._api._skip_unwind_fatal_error = true;
+    msg.textContent = 'Загружаю pygame…';
+    await py.loadPackage('pygame-ce');
+
+    // файлы рядом с игрой (картинки, звуки, модули)
+    const files = node.parent === 'root'
+      ? (await FS.children('root')).filter(n => n.kind === 'file' && n.size < 8e6).map(n => ({ node: n, path: n.name }))
+      : await FS.walk(node.parent);
+    py.FS.mkdirTree('/game');
+    for (const f of files) {
+      if (f.node.kind === 'dir') py.FS.mkdirTree('/game/' + f.path);
+      else py.FS.writeFile('/game/' + f.path, new Uint8Array(await FS.read(f.node.id)));
+    }
+    py.FS.writeFile('/home/pyodide/hv_run.py', await (await fetch('pyrun.py')).text());
+    py.globals.set('hv_file', node.name);
+    msg.style.display = 'none';
+    await py.runPythonAsync(`
+import os, sys
+os.chdir('/game'); sys.path.insert(0, '/game'); sys.path.append('/home/pyodide')
+import hv_run
+await hv_run.run(open(hv_file, encoding='utf-8').read(), hv_file)
+`);
+  } catch (e) {
+    fail(String(e && e.message || e));
+  }
+})();
+</script>
+</body>
+</html>

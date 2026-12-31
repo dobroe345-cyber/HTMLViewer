@@ -2,10 +2,22 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const enc = new TextEncoder(), dec = new TextDecoder();
-  const TEXT = /\.(html?|m?js|cjs|ts|jsx|tsx|css|json|txt|md|xml|svg|csv|glsl|vert|frag|py|lua|c|cpp|h|cs|java)$/i;
+  const TEXT = /\.(html?|m?js|cjs|ts|jsx|tsx|css|json|txt|md|xml|svg|csv|glsl|vert|frag|py|lua|c|cc|cpp|h|hpp|rs|toml|cs|java)$/i;
   const HTML = /\.html?$/i;
   const ORIENT = { auto: 'Авто', landscape: 'Горизонтально', portrait: 'Вертикально' };
   const ZIPRE = /\.zip$/i;
+  const RUNNABLE = /\.(html?|py|cpp|cc|rs)$/i;
+  const NATIVE = window.HVNative;                 // есть только внутри APK
+  const BUILDS_DIR = '.builds';                   // скрытая папка для собранных C++/Rust игр
+  const LANG = name => HTML.test(name) ? 'html' : /\.py$/i.test(name) ? 'py'
+    : /\.(cpp|cc)$/i.test(name) ? 'cpp' : /\.rs$/i.test(name) ? 'rs' : null;
+
+  const TR = { а:'a',б:'b',в:'v',г:'g',ґ:'g',д:'d',е:'e',ё:'e',є:'ie',ж:'zh',з:'z',и:'i',і:'i',ї:'i',й:'y',к:'k',л:'l',м:'m',
+    н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'h',ц:'ts',ч:'ch',ш:'sh',щ:'sch',ъ:'',ы:'y',ь:'',э:'e',ю:'yu',я:'ya' };
+  /* «Серёга» → serega */
+  const slug = s => [...String(s).toLowerCase()].map(c => TR[c] ?? c).join('')
+    .replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'game';
+  const label = node => node.title || node.name;
 
   let cwd = 'root';
   let selected = null;           // id выбранной игры (файл .html или папка)
@@ -24,6 +36,7 @@
     const inp = $('mInput');
     inp.hidden = input === undefined;
     inp.value = input || '';
+    inp.type = 'text';
     $('mButtons').replaceChildren(...buttons.map(b => {
       const el = document.createElement('button');
       el.textContent = b.label;
@@ -88,7 +101,7 @@
 
     $('play').classList.toggle('ready', !!selected);
     $('play').setAttribute('aria-disabled', String(!selected));
-    $('selName').textContent = selected ? 'выбрано: ' + sel.name : 'игра не выбрана';
+    $('selName').textContent = selected ? 'выбрано: ' + label(sel) : 'игра не выбрана';
     $('back').disabled = cwd === 'root';
 
     const crumbs = [{ id: 'root', name: 'Мои игры' }, ...chain];
@@ -98,15 +111,15 @@
       return i ? [el('span', '', ' / '), s] : [s];
     }));
 
-    const rows = items.map(node => {
+    const rows = items.filter(n => !n.hidden).map(node => {
       const row = el('div', 'item' + (node.id === selected ? ' selected' : ''));
       const open = el('button', 'open');
       const isDir = node.kind === 'dir';
-      const kind = isDir ? 'folder' : HTML.test(node.name) ? 'html' : ZIPRE.test(node.name) ? 'zip' : 'file';
+      const kind = isDir ? 'folder' : RUNNABLE.test(node.name) ? 'html' : ZIPRE.test(node.name) ? 'zip' : 'file';
       const icon = el('span', 'icon' + (kind === 'html' ? ' html' : ''));
       icon.append(el('i', 'ic ic-' + kind));
       const info = el('span', 'info');
-      info.append(el('b', '', node.name), el('small', '', isDir ? 'папка' : size(node.size)));
+      info.append(el('b', '', label(node)), el('small', '', isDir ? 'папка' : (node.title ? node.name + ' · ' : '') + size(node.size)));
       open.append(icon, info);
       open.onclick = () => guard(() => tap(node));
       row.append(open);
@@ -130,10 +143,10 @@
 
   async function tap(node) {
     if (node.kind === 'dir') return go(node.id);
-    if (HTML.test(node.name)) return select(node);
+    if (RUNNABLE.test(node.name)) return select(node);
     if (ZIPRE.test(node.name)) return handleZip(node);
     if (TEXT.test(node.name)) return openEditor(node);
-    toast('Запускаются только HTML-файлы и папки с игрой');
+    toast('Запускаются только HTML, Python, C++, Rust и папки с игрой');
   }
 
   /* ───────── проверка на игру ───────── */
@@ -173,32 +186,71 @@
     return sources;
   }
 
-  /* → { result, entry } — entry это HTML-файл, который будет запущен */
+  const readText = async node => dec.decode(await FS.read(node.id));
+
+  /* Файлы, из которых состоит одиночный исходник на C++ / Rust / Python */
+  async function nativeSources(node, lang) {
+    const siblings = (await FS.children(node.parent)).filter(n => n.kind === 'file');
+    const found = new Map([[node.id, { path: node.name, node }]]);
+    const queue = [node];
+    while (queue.length) {
+      const text = await readText(queue.shift());
+      const names = [];
+      if (lang === 'cpp') for (const m of text.matchAll(/#include\s+"([^"\/]+)"/g)) names.push(m[1], m[1].replace(/\.\w+$/, '.cpp'));
+      if (lang === 'rs') for (const m of text.matchAll(/^\s*(?:pub\s+)?mod\s+(\w+)\s*;/gm)) names.push(m[1] + '.rs');
+      if (lang === 'py') for (const m of text.matchAll(/^\s*(?:from|import)\s+(\w+)/gm)) names.push(m[1] + '.py');
+      for (const name of names) {
+        const file = siblings.find(n => n.name === name);
+        if (file && !found.has(file.id)) { found.set(file.id, { path: name, node: file }); queue.push(file); }
+      }
+    }
+    return [...found.values()];
+  }
+
+  /* → { result, entry, lang, files } — entry это файл, который будет запущен */
   async function inspect(node) {
     if (node.kind === 'file') {
-      const sources = await linkedSources(node, dec.decode(await FS.read(node.id)));
-      const siblings = (await FS.children(node.parent)).filter(n => n.kind === 'file').map(n => n.name);
-      return { entry: node, result: Detect.analyze(sources, [...sources.map(s => s.path), ...siblings]) };
+      const lang = LANG(node.name) || 'html';
+      if (lang === 'html') {
+        const sources = await linkedSources(node, await readText(node));
+        const siblings = (await FS.children(node.parent)).filter(n => n.kind === 'file').map(n => n.name);
+        return { entry: node, lang, files: [], result: Detect.analyze(sources, [...sources.map(s => s.path), ...siblings]) };
+      }
+      const files = await nativeSources(node, lang);
+      const sources = [];
+      for (const f of files) sources.push({ path: f.path, text: await readText(f.node) });
+      return { entry: node, lang, files, result: Detect.analyze(sources, files.map(f => f.path)) };
     }
-    const files = (await FS.walk(node.id)).filter(f => f.node.kind === 'file');
+    const files = (await FS.walk(node.id)).filter(f => f.node.kind === 'file' && !/(^|\/)target\//.test(f.path));
     const paths = files.map(f => f.path);
-    const entryPath = pickEntry(paths);
+    const has = re => paths.some(p => re.test(p));
+    const compiled = has(/\.(wasm|pck)$/i);
+    const html = pickEntry(paths);
+    const lang = !compiled && has(/^Cargo\.toml$/) ? 'rs' : !compiled && has(/\.(cpp|cc)$/i) ? 'cpp'
+      : html ? 'html' : has(/\.py$/i) ? 'py' : !compiled && has(/\.rs$/i) ? 'rs' : 'html';
+    const depth = p => p.split('/').length;
+    const first = (re, main) => paths.filter(p => re.test(p))
+      .sort((a, b) => main.test(b) - main.test(a) || depth(a) - depth(b) || a.localeCompare(b))[0];
+    const entryPath = lang === 'html' ? html
+      : lang === 'py' ? first(/\.py$/i, /(^|\/)main\.py$/i)
+      : lang === 'cpp' ? first(/\.(cpp|cc)$/i, /(^|\/)main\.(cpp|cc)$/i)
+      : first(/\.rs$/i, /(^|\/)main\.rs$/i);
     const sources = [];
     let budget = 8 * 1048576;
     for (const f of files) {
       if (!Detect.CODE.test(f.path) || Detect.LIBRARY.test(f.path) || f.node.size > budget) continue;
       budget -= f.node.size;
-      sources.push({ path: f.path, text: dec.decode(await FS.read(f.node.id)) });
+      sources.push({ path: f.path, text: await readText(f.node) });
     }
     const entry = entryPath ? files.find(f => f.path === entryPath).node : null;
-    return { entry, result: Detect.analyze(sources, paths) };
+    return { entry, lang, files, result: Detect.analyze(sources, paths) };
   }
 
   function report(result, entry) {
     const line = (ok, label, found) =>
       `<li class="${ok ? '' : 'no'}">${ok ? '✓' : '✕'} ${label}${found && found.length ? ': ' + esc(found.join(', ')) : ''}</li>`;
     let html = '';
-    if (!entry) html += '<p>В папке нет HTML-файла (например index.html), запускать нечего.</p>';
+    if (!entry) html += '<p>В папке нет файла для запуска (index.html, main.py, main.cpp или main.rs).</p>';
     if (result.build) html += `<p>Готовая сборка ${result.build}.</p>`;
     html += '<ul>' +
       line(result.engine.length, 'Движок или игровой цикл', result.engine) +
@@ -221,6 +273,23 @@
   }
 
   /* ───────── ZIP ───────── */
+  async function unzipInto(folderId, entries, paths) {
+    const dirs = new Map([['', folderId]]);
+    for (let i = 0; i < entries.length; i++) {
+      toast(`Распаковка ${i + 1} из ${entries.length}…`, 0);
+      const parts = paths[i].split('/');
+      const name = parts.pop();
+      let parent = folderId, key = '';
+      for (const part of parts) {
+        key += part + '/';
+        if (!dirs.has(key)) dirs.set(key, (await FS.add({ parent, name: part, kind: 'dir' })).id);
+        parent = dirs.get(key);
+      }
+      await FS.add({ parent, name, kind: 'file', data: await entries[i].extract() });
+    }
+    $('toast').hidden = true;
+  }
+
   async function handleZip(node) {
     toast('Проверяю архив…', 0);
     const entries = ZIP.read(await FS.read(node.id));
@@ -251,19 +320,7 @@
 
     const folder = await FS.add({ parent: node.parent, name: node.name.replace(ZIPRE, ''), kind: 'dir' });
     try {
-      const dirs = new Map([['', folder.id]]);
-      for (let i = 0; i < entries.length; i++) {
-        toast(`Распаковка ${i + 1} из ${entries.length}…`, 0);
-        const parts = paths[i].split('/');
-        const name = parts.pop();
-        let parent = folder.id, key = '';
-        for (const part of parts) {
-          key += part + '/';
-          if (!dirs.has(key)) dirs.set(key, (await FS.add({ parent, name: part, kind: 'dir' })).id);
-          parent = dirs.get(key);
-        }
-        await FS.add({ parent, name, kind: 'file', data: await entries[i].extract() });
-      }
+      await unzipInto(folder.id, entries, paths);
     } catch (e) {
       await FS.remove(folder.id);
       await render();
@@ -285,13 +342,14 @@
     const isDir = node.kind === 'dir';
     const btn = (label, value, style) => ({ label, value, style });
     const action = await dialog({
-      title: node.name,
+      title: label(node),
       buttons: [
-        btn('Переименовать', 'rename'),
+        !isDir && btn('Название', 'title'),
+        btn(isDir ? 'Переименовать' : 'Имя файла', 'rename'),
         !isDir && (TEXT.test(node.name) || node.size === 0) && btn('Изменить код', 'edit'),
         !isDir && ZIPRE.test(node.name) && btn('Распаковать', 'unzip'),
-        (isDir || HTML.test(node.name)) && btn('Проверить: игра ли это', 'check'),
-        (isDir || HTML.test(node.name)) && btn('Экран игры: ' + ORIENT[node.orient || 'auto'], 'orient'),
+        (isDir || RUNNABLE.test(node.name)) && btn('Проверить: игра ли это', 'check'),
+        (isDir || RUNNABLE.test(node.name)) && btn('Экран игры: ' + ORIENT[node.orient || 'auto'], 'orient'),
         btn('Переместить', 'move'),
         !isDir && btn('Сделать копию', 'copy'),
         btn(isDir ? 'Сохранить как ZIP' : 'Сохранить в «Файлы»', 'save'),
@@ -300,12 +358,17 @@
       ].filter(Boolean)
     });
 
-    if (action === 'rename') {
+    if (action === 'title') {
+      const title = await askName('Название', node.title || node.name.replace(/\.[^.]+$/, ''));
+      if (title === null) return;
+      node.title = title || undefined;
+      await FS.update(node);
+    } else if (action === 'rename') {
       const name = await askName('Новое имя', node.name);
       if (!name || name === node.name) return;
       node.name = await FS.uniqueName(node.parent, FS.cleanName(name), node.id);
       await FS.update(node);
-      if (selected === node.id && !isDir && !HTML.test(node.name)) selected = null;
+      if (selected === node.id && !isDir && !RUNNABLE.test(node.name)) selected = null;
     } else if (action === 'edit') {
       return openEditor(node);
     } else if (action === 'unzip') {
@@ -329,6 +392,7 @@
       const yes = await confirmBox('Удалить?', `<p>«${esc(node.name)}»${isDir ? ' со всем содержимым' : ''}. Вернуть будет нельзя.</p>`,
         'Удалить', 'Отмена', 'danger');
       if (!yes) return;
+      if (node.build) await FS.remove(node.build.dir);
       await FS.remove(node.id);
     } else return;
     await render();
@@ -338,7 +402,7 @@
     const all = await FS.walk('root');
     const own = all.find(e => e.node.id === node.id).path + '/';
     const targets = [{ label: 'Мои игры (корень)', value: 'root' },
-      ...all.filter(e => e.node.kind === 'dir' && !(e.path + '/').startsWith(own))
+      ...all.filter(e => e.node.kind === 'dir' && !(e.path + '/').startsWith(own) && !e.path.startsWith(BUILDS_DIR))
             .map(e => ({ label: e.path, value: e.node.id }))]
       .filter(t => t.value !== node.parent);
     if (!targets.length) return toast('Некуда переместить — сначала создайте папку');
@@ -363,6 +427,10 @@
       $('toast').hidden = true;
     } else {
       blob = new Blob([await FS.read(node.id)], { type: 'application/octet-stream' });
+    }
+    if (NATIVE) {
+      const url = await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(blob); });
+      return NATIVE.save(name, url.slice(url.indexOf(',') + 1));
     }
     const file = new File([blob], name, { type: blob.type });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -420,6 +488,20 @@
     await render();
   });
 
+  $('edClear').onclick = () => guard(async () => {
+    if ($('edText').value && !await confirmBox('Очистить код?', '<p>Потом долгое нажатие → «Вставить».</p>', 'Очистить', 'Отмена')) return;
+    $('edText').value = '';
+    $('edText').focus();
+  });
+  $('edPlay').onclick = () => guard(async () => {
+    const node = editing;
+    await saveEditor();
+    $('editor').hidden = true;
+    editing = null;
+    if (!RUNNABLE.test(node.name)) { await render(); return toast('Этот файл не запускается сам по себе'); }
+    if (await select(node)) await play();
+  });
+
   /* ───────── кнопки сверху ───────── */
   $('back').onclick = () => guard(async () => {
     const n = await FS.get(cwd);
@@ -435,16 +517,21 @@
 
   $('newFile').onclick = () => guard(async () => {
     closeModal(null);
-    const type = await dialog({ title: 'Новый файл', buttons: [
-      { label: 'С примером игры (ходьба и бег)', value: 'demo', style: 'solid' },
-      { label: 'Пустой файл', value: 'empty' },
+    const ext = await dialog({ title: 'Новая игра', buttons: [
+      { label: 'HTML', value: 'html', style: 'solid' },
+      { label: 'C++', value: 'cpp' },
+      { label: 'Rust', value: 'rs' },
+      { label: 'Python', value: 'py' },
       { label: 'Отмена', value: null }] });
-    if (!type) return;
-    let name = await askName('Имя файла', 'game.html');
-    if (!name) return;
-    if (!name.includes('.')) name += '.html';
-    const data = enc.encode(type === 'demo' ? DEMO_GAME : '').buffer;
+    if (!ext) return;
+    const typed = await askName('Название игры (например Серёга)', 'Серёга');
+    if (!typed) return;
+    // «Серёга» → serega.html; можно и сразу написать имя файла: serega.html
+    const full = /^(.+)\.(html?|cpp|cc|rs|py|js|css|json|txt|h)$/i.exec(typed);
+    const name = full ? typed : slug(typed) + '.' + ext;
+    const data = enc.encode(full && full[2].toLowerCase() !== ext ? '' : DEMOS[ext]).buffer;
     const node = await FS.add({ parent: cwd, name, kind: 'file', data });
+    if (!full) { node.title = typed; await FS.update(node); }
     await render();
     await openEditor(node);
   });
@@ -463,48 +550,117 @@
     for (const node of added) {
       if (ZIPRE.test(node.name)) await handleZip(node);
     }
-    if (added.length === 1 && HTML.test(added[0].name)) await select(added[0]);
+    if (added.length === 1 && RUNNABLE.test(added[0].name)) await select(added[0]);
   });
 
-  /* ───────── C++ / Rust: сборки, которые сделал GitHub ───────── */
-  const REPO = location.hostname.endsWith('.github.io') && location.pathname.split('/')[1]
-    ? location.hostname.split('.')[0] + '/' + location.pathname.split('/')[1]
-    : 'dobroe345-cyber/HTMLViewer';
-  const BUILDS = `https://raw.githubusercontent.com/${REPO}/builds/`;
-  const download = file => fetch(BUILDS + encodeURIComponent(file) + '?t=' + Date.now(), { cache: 'no-store' });
+  /* ───────── C++ / Rust: компиляция на GitHub ───────── */
+  async function tokenDialog() {
+    const current = GH.token();
+    const answer = dialog({
+      title: 'Ключ GitHub',
+      html: '<p>Нужен один раз, чтобы отправлять код на компиляцию.</p>' +
+        '<ul><li>Откройте <a style="color:#fff" target="_blank" href="https://github.com/settings/personal-access-tokens/new">создание ключа</a></li>' +
+        `<li>Repository access → <b>Only select repositories</b> → ${esc(GH.REPO.split('/')[1])}</li>` +
+        '<li>Permissions → <b>Contents: Read and write</b></li>' +
+        '<li>Generate token → скопируйте и вставьте сюда</li></ul>' +
+        '<p>Ключ остаётся на телефоне, но запущенные игры могут его прочитать. Играйте только в свой код.</p>' +
+        (current ? '<p><b>Ключ уже сохранён.</b></p>' : ''),
+      input: '',
+      buttons: [{ label: 'Сохранить', value: true, style: 'solid' },
+        current && { label: 'Удалить ключ', value: 'del', style: 'danger' },
+        { label: 'Отмена', value: null }].filter(Boolean)
+    });
+    $('mInput').type = 'password';
+    const value = await answer;
+    if (value === 'del') { GH.setToken(''); toast('Ключ удалён'); }
+    else if (value) { GH.setToken(value); toast('Ключ сохранён ✓'); }
+  }
+
+  /* Что отправить в games/<имя>/ */
+  async function buildFiles(node, info) {
+    const out = [];
+    for (const f of info.files) out.push({ path: f.path, data: await FS.read(f.node.id), id: f.node.id });
+    if (info.lang === 'rs') {
+      if (node.kind === 'file') for (const f of out) f.path = f.id === node.id ? 'src/main.rs' : 'src/' + f.path;
+      else if (!out.some(f => f.path === 'src/main.rs')) for (const f of out) if (f.id === info.entry.id) f.path = 'src/main.rs';
+      if (!out.some(f => f.path === 'Cargo.toml')) out.push({ path: 'Cargo.toml', data: enc.encode(
+        '[package]\nname = "game"\nversion = "0.1.0"\nedition = "2021"\n\n[dependencies]\nmacroquad = "0.4"\n\n[workspace]\n').buffer });
+    }
+    return out.sort((a, b) => a.path.localeCompare(b.path));
+  }
+
+  async function fingerprint(files) {
+    const parts = [];
+    for (const f of files) parts.push(f.path, '\0', f.data.byteLength, '\0', f.data);
+    const hash = await crypto.subtle.digest('SHA-256', await new Blob(parts.map(p => typeof p === 'number' ? String(p) : p)).arrayBuffer());
+    return [...new Uint8Array(hash)].map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  /* Собранная папка игры или null */
+  async function readyBuild(node, info) {
+    const hash = await fingerprint(await buildFiles(node, info));
+    return node.build && node.build.hash === hash && await FS.get(node.build.dir) ? node.build.dir : null;
+  }
+
+  async function compile(node, info, force = false) {
+    if (!GH.token()) await tokenDialog();
+    if (!GH.token()) return false;
+    const files = await buildFiles(node, info);
+    const name = slug(node.kind === 'file' ? node.name.replace(/\.[^.]+$/, '') : node.name);
+    if (await GH.taken(name) && !await confirmBox('Заменить папку?',
+      `<p>В репозитории уже есть games/${esc(name)}. Заменить её этим кодом?</p>`, 'Заменить', 'Отмена')) return false;
+
+    let cancelled = false, open = true;
+    dialog({ title: 'Компиляция: ' + label(node), html: '<p>Начинаю…</p>', buttons: [{ label: 'Отмена', value: 'cancel' }] })
+      .then(v => { if (open) cancelled = v === 'cancel' || v === null; });
+    const status = text => { if (!cancelled) $('mBody').innerHTML = `<p>${esc(text)}</p>`; };
+    let res;
+    try {
+      res = await GH.build(name, files, { status, cancelled: () => cancelled, force, interval: window.HV_POLL || 8000 });
+    } finally {
+      open = false;
+      if (!cancelled) closeModal(null);
+    }
+    if (!res) return false;
+    if (!res.ok) {
+      const again = await dialog({ title: 'Ошибка в коде или сборке', html: `<pre>${esc(res.log.slice(-6000))}</pre>`,
+        buttons: [{ label: 'Изменить код', value: 'edit', style: 'solid' }, { label: 'Собрать заново', value: 'again' }, { label: 'Закрыть', value: null }] });
+      if (again === 'again') return compile(node, info, true);
+      if (again === 'edit') await openEditor(node.kind === 'file' ? node : info.entry);
+      return false;
+    }
+    let root = (await FS.children('root')).find(n => n.hidden && n.name === BUILDS_DIR);
+    if (!root) {
+      root = await FS.add({ parent: 'root', name: BUILDS_DIR, kind: 'dir' });
+      root.hidden = true;
+      await FS.update(root);
+    }
+    const dir = await FS.add({ parent: root.id, name, kind: 'dir' });
+    const entries = ZIP.read(res.zip);
+    await unzipInto(dir.id, entries, entries.map(e => e.path));
+    if (node.build) await FS.remove(node.build.dir);
+    node.build = { hash: await fingerprint(files), dir: dir.id };
+    await FS.update(node);
+    return true;
+  }
 
   $('github').onclick = () => guard(async () => {
     toast('Смотрю сборки на GitHub…', 0);
-    let list;
-    try {
-      const res = await download('list.json');
-      if (!res.ok && res.status !== 404) throw new Error(res.status);
-      list = res.ok ? await res.json() : [];
-    } catch {
-      $('toast').hidden = true;
-      return dialog({ title: 'Нет связи с GitHub', html: '<p>Проверьте интернет и попробуйте ещё раз.</p>' });
-    }
+    let list = [], offline = false;
+    try { list = await GH.builds(); } catch { offline = true; }
     $('toast').hidden = true;
     const pick = await dialog({
-      title: 'Игры на C++ и Rust',
-      html: '<p>Код лежит в репозитории в папке <b>games/имя/</b>. GitHub сам собирает его за несколько минут.</p>' +
-        (list.length ? '' : '<p>Готовых сборок пока нет.</p>'),
+      title: 'C++ и Rust',
+      html: '<p>Создайте файл (кнопка «Файл»), вставьте код и нажмите «Играть» — GitHub скомпилирует его сам.</p>' +
+        (offline ? '<p>Нет связи с GitHub.</p>' : list.length ? '<p>Готовые игры из репозитория:</p>' : ''),
       buttons: [...list.map(g => ({ label: (g.ok ? '⬇ ' : '✕ ошибка: ') + g.name, value: g })),
-        { label: 'Как добавить свою игру', value: 'help' }, { label: 'Закрыть', value: null }]
+        { label: 'Ключ GitHub', value: 'key', style: GH.token() ? '' : 'solid' }, { label: 'Закрыть', value: null }]
     });
     if (!pick) return;
-    if (pick === 'help') {
-      return dialog({ title: 'Своя игра на C++ или Rust', html:
-        '<ul><li>C++: файл <b>games/имя/main.cpp</b> (SDL2)</li>' +
-        '<li>Rust: <b>games/имя/Cargo.toml</b> и <b>src/main.rs</b> (macroquad)</li>' +
-        '<li>Картинки и звуки: <b>games/имя/assets/</b></li>' +
-        '<li>Сохраните (Commit) на GitHub, подождите и нажмите «C++ / Rust» здесь</li></ul>' +
-        `<p><a style="color:#fff" target="_blank" href="https://github.com/${REPO}/tree/main/games">Открыть папку games</a></p>` });
-    }
-    const res = await download(pick.file);
-    if (!res.ok) throw new Error('Не удалось скачать сборку');
-    if (!pick.ok) return dialog({ title: 'Ошибка сборки: ' + pick.name, html: `<pre>${esc((await res.text()).slice(-6000))}</pre>` });
-    const node = await FS.add({ parent: cwd, name: pick.file, kind: 'file', data: await res.arrayBuffer() });
+    if (pick === 'key') return tokenDialog();
+    const data = await GH.artifact(pick.file);
+    if (!pick.ok) return dialog({ title: 'Ошибка сборки: ' + pick.name, html: `<pre>${esc(new TextDecoder().decode(data).slice(-6000))}</pre>` });
+    const node = await FS.add({ parent: cwd, name: pick.file, kind: 'file', data });
     await render();
     await handleZip(node);
   });
@@ -528,16 +684,21 @@
   function layout() {
     if ($('game').hidden) return;
     const w = $('game').clientWidth, h = $('game').clientHeight;
-    const turn = (gameOrient === 'landscape' && h > w) || (gameOrient === 'portrait' && w > h);
+    // в APK экран поворачивает сам телефон
+    const turn = !NATIVE && ((gameOrient === 'landscape' && h > w) || (gameOrient === 'portrait' && w > h));
     if (turn !== turned) stopPad();
     turned = turn;
     const st = $('stage');
     st.classList.toggle('turned', turn);
-    st.style.width = (turn ? h : w) + 'px';
-    st.style.height = (turn ? w : h) + 'px';
+    // без поворота размер берётся из CSS (100%), чтобы не остаться со старым после смены экрана
+    st.style.width = turn ? h + 'px' : '';
+    st.style.height = turn ? w + 'px' : '';
     st.style.transform = turn ? `translateX(${w}px) rotate(90deg)` : 'none';
   }
   addEventListener('resize', layout);
+  new ResizeObserver(layout).observe($('game'));
+  for (const type of ['fullscreenchange', 'orientationchange'])
+    addEventListener(type, () => setTimeout(layout, 400));
 
   function hud(open) {
     clearTimeout(hudTimer);
@@ -572,26 +733,43 @@
 
   /* там, где это возможно (Android, iPad), прячем и строку с батареей */
   function fullscreen() {
+    if (NATIVE) return;
     const root = document.documentElement;
     try { (root.requestFullscreen || root.webkitRequestFullscreen)?.call(root, { navigationUI: 'hide' })?.catch(() => {}); } catch {}
   }
   function leaveFullscreen() {
+    if (NATIVE) return NATIVE.menu();
     try { screen.orientation?.unlock?.(); } catch {}
     if (document.fullscreenElement || document.webkitFullscreenElement) {
       try { (document.exitFullscreen || document.webkitExitFullscreen).call(document)?.catch?.(() => {}); } catch {}
     }
   }
 
-  $('play').onclick = () => guard(async () => {
-    if (!selected) return toast('Выберите HTML-файл или нажмите «Начать» у папки');
+  async function play() {
+    if (!selected) return toast('Выберите игру или нажмите «Начать» у папки');
     fullscreen();
     const node = await FS.get(selected);
-    const { entry, result } = await inspect(node);
+    const info = await inspect(node);
+    const { entry, lang, result } = info;
     if (!entry || !result.isGame) { leaveFullscreen(); return select(node); }
 
-    const chain = await FS.chain(entry.id);
-    if (await controller()) {
-      gameUrl = new URL('__run__/' + chain.map(n => encodeURIComponent(n.name)).join('/'), location.href).href;
+    const web = async id => new URL('__run__/' + (await FS.chain(id)).map(n => encodeURIComponent(n.name)).join('/'), location.href).href;
+    if (lang === 'cpp' || lang === 'rs') {
+      let dir = await readyBuild(node, info);
+      if (!dir) {
+        leaveFullscreen();
+        if (!await compile(node, info)) return;
+        const go = await dialog({ title: 'Собрано ✓', buttons: [
+          { label: '▶ Играть', value: true, style: 'solid' }, { label: 'Позже', value: null }] });
+        return go ? play() : null;
+      }
+      if (!await controller()) throw new Error('Приложение ещё не готово. Откройте его снова.');
+      const index = (await FS.children(dir)).find(n => n.name === 'index.html');
+      gameUrl = await web(index.id);
+    } else if (lang === 'py') {
+      gameUrl = new URL('py.html?id=' + encodeURIComponent(entry.id), location.href).href;
+    } else if (await controller()) {
+      gameUrl = await web(entry.id);
     } else if (node.kind === 'file') {
       blobUrl = URL.createObjectURL(new Blob([await FS.read(entry.id)], { type: 'text/html' }));
       gameUrl = blobUrl;
@@ -602,15 +780,17 @@
     gameOrient = !node.orient || node.orient === 'auto' ? result.orient : node.orient;
     $('toast').hidden = true;
     $('game').hidden = false;
+    if (NATIVE) NATIVE.play(gameOrient);
+    else screen.orientation?.lock?.(gameOrient)?.catch?.(() => {});
     layout();
-    screen.orientation?.lock?.(gameOrient)?.catch?.(() => {});
     mountFrame();
     showPad(result.keys && !result.touch);
     hud(false);
     $('hint').classList.add('show');
     clearTimeout(hintTimer);
     hintTimer = setTimeout(() => $('hint').classList.remove('show'), 3000);
-  });
+  }
+  $('play').onclick = () => guard(play);
 
   $('gExit').onclick = () => {
     stopPad();
@@ -625,7 +805,8 @@
     const w = $('game').clientWidth, h = $('game').clientHeight;
     const shown = (w > h) !== turned ? 'landscape' : 'portrait';
     gameOrient = shown === 'landscape' ? 'portrait' : 'landscape';
-    try { await screen.orientation?.lock?.(gameOrient); } catch {}
+    if (NATIVE) NATIVE.play(gameOrient);
+    else try { await screen.orientation?.lock?.(gameOrient); } catch {}
     layout();
     hud(true);
     gameNode.orient = gameOrient;          // запоминаем для этой игры
@@ -710,6 +891,15 @@
     b.addEventListener('pointercancel', set(false));
     b.addEventListener('contextmenu', e => e.preventDefault());
   }
+
+  /* кнопка «Назад» в APK: true, если нажатие обработано */
+  window.hvBack = () => {
+    if (!$('game').hidden) { $('gExit').onclick(); return true; }
+    if (!$('modal').hidden) { closeModal(null); return true; }
+    if (!$('editor').hidden) { $('edClose').onclick(); return true; }
+    if (cwd !== 'root') { $('back').onclick(); return true; }
+    return false;
+  };
 
   /* ───────── старт ───────── */
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(console.warn);

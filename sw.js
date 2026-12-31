@@ -6,8 +6,9 @@
  */
 importScripts('db.js');
 
-const CACHE = 'hv-v3';
-const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'db.js', 'zip.js', 'detect.js', 'demo.js',
+const CACHE = 'hv-v4';
+const PYTHON = 'hv-python';     // Python и pygame скачиваются один раз
+const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'db.js', 'zip.js', 'detect.js', 'demo.js', 'github.js', 'py.html', 'pyrun.py',
   'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png',
   ...'play file-add folder-add import code folder html file zip more back exit restart rotate joystick'
     .split(' ').map(n => `icons/${n}.png`)];
@@ -29,7 +30,7 @@ self.addEventListener('install', e => {
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
-    .then(keys => Promise.all(keys.filter(k => k.startsWith('hv-') && k !== CACHE).map(k => caches.delete(k))))
+    .then(keys => Promise.all(keys.filter(k => k.startsWith('hv-') && k !== CACHE && k !== PYTHON).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
@@ -75,6 +76,16 @@ async function appShell(request) {
 self.addEventListener('fetch', event => {
   const { request } = event;
   const url = new URL(request.url);
+  if (request.method === 'GET' && url.hostname === 'cdn.jsdelivr.net' && url.pathname.startsWith('/pyodide/')) {
+    event.respondWith(caches.open(PYTHON).then(async cache => {
+      const hit = await cache.match(request);
+      if (hit) return hit;
+      const res = await fetch(request);
+      if (res.ok) cache.put(request, res.clone());
+      return res;
+    }));
+    return;
+  }
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
 
   if (url.pathname.startsWith(RUN)) {
