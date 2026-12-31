@@ -6,7 +6,7 @@
  */
 importScripts('db.js');
 
-const CACHE = 'hv-v6';
+const CACHE = 'hv-v7';
 const PYTHON = 'hv-python';     // Python и pygame скачиваются один раз
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'db.js', 'zip.js', 'detect.js', 'demo.js', 'github.js', 'py.html', 'pyrun.py',
   'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png',

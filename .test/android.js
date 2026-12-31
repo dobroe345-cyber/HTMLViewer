@@ -11,7 +11,7 @@ const PKG = 'com.dobroe.htmlviewer';
   await wait(20000);
   await device.shell(`am start -n ${PKG}/.MainActivity`);
   const view = await device.webView({ pkg: PKG }, { timeout: 90000 });
-  const page = await view.page();
+  let page = await view.page();
   page.on('pageerror', e => console.log('pageerror', e.message));
   await page.waitForSelector('text=Демо игра.html', { timeout: 60000 });
   const shot = name => device.screenshot({ path: out + name + '.png' });
@@ -42,7 +42,15 @@ const PKG = 'com.dobroe.htmlviewer';
     await shot('3-link' + i);
     await device.shell(`am start -n ${PKG}/.MainActivity`);
     await wait(3000);
-    console.log('back in app: pid', await pid(), '| help open', await page.isVisible('#help').catch(e => 'PAGE LOST ' + e.message), '|', await focus());
+    let lost = false;
+    try { await page.evaluate(() => 1); } catch (e) {
+      lost = true;                       // система закрыла приложение — подключаемся заново
+      page = await (await device.webView({ pkg: PKG }, { timeout: 60000 })).page();
+      await page.waitForSelector('#helpBody', { state: 'attached' });
+      await wait(3000);
+    }
+    console.log('back in app: restarted', lost, '| pid', await pid(), '| help open', await page.isVisible('#help'),
+      '| scroll', await page.evaluate(() => document.getElementById('helpBody').scrollTop), '|', await focus());
   }
   await page.locator('#keyInput').scrollIntoViewIfNeeded();
   await page.fill('#keyInput', 'github_pat_nevernyj');
