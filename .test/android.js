@@ -8,7 +8,7 @@ const PKG = 'com.dobroe.htmlviewer';
   await device.shell('input keyevent 224');
   await device.shell('wm dismiss-keyguard');
   await device.shell('settings put secure immersive_mode_confirmations confirmed');
-  await wait(20000);
+  await wait(150000);   // службы Google перезапускаются после загрузки и закрывают приложения
   await device.shell(`am start -n ${PKG}/.MainActivity`);
   const view = await device.webView({ pkg: PKG }, { timeout: 90000 });
   let page = await view.page();
