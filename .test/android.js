@@ -16,6 +16,8 @@ const PKG = 'com.dobroe.htmlviewer';
   await page.waitForSelector('text=Демо игра.html', { timeout: 60000 });
   const shot = name => device.screenshot({ path: out + name + '.png' });
   const focus = async () => String(await device.shell('dumpsys window | grep mCurrentFocus')).trim();
+  const pid = async () => String(await device.shell(`pidof ${PKG}`)).trim();
+  console.log('pid', await pid());
   const lit = () => page.evaluate(() => document.getElementById('play').classList.contains('ready'));
 
   const row = page.locator('.item', { hasText: 'Демо игра.html' }).locator('.open');
@@ -39,7 +41,8 @@ const PKG = 'com.dobroe.htmlviewer';
     console.log('link', text, '|', await focus(), '| app url', page.url());
     await shot('3-link' + i);
     await device.shell(`am start -n ${PKG}/.MainActivity`);
-    await wait(2000);
+    await wait(3000);
+    console.log('back in app: pid', await pid(), '| help open', await page.isVisible('#help').catch(e => 'PAGE LOST ' + e.message), '|', await focus());
   }
   await page.locator('#keyInput').scrollIntoViewIfNeeded();
   await page.fill('#keyInput', 'github_pat_nevernyj');
